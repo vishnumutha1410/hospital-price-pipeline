@@ -2,6 +2,7 @@
 # Each system publishes a cms-hpt.txt that lists its locations and their price files (MRFs).
 # `include` is a regex on location-name: only matching locations are kept.
 # `exclude` (optional) drops matches, for names the include regex can't separate cleanly.
+# `cms_match` is a regex on the CMS facility_name, used by `hpp coverage` (Step 5b).
 # Add a system here when you find its cms-hpt.txt (see the study guide, Step 5).
 
 region: austin-metro
@@ -11,6 +12,7 @@ state: TX
 systems:
   - id: st-davids
     name: St. David's HealthCare (HCA)
+    cms_match: "^ST DAVID'S|^ROUND ROCK MEDICAL CENTER$|^NORTH AUSTIN MEDICAL CENTER$"
     cms_hpt_url: https://stdavids.com/cms-hpt.txt
     include: ".*"
     # The live URL answers scripts with HTTP 429 (checked 2026-12-01). Used only if live fails.
@@ -18,6 +20,7 @@ systems:
 
   - id: ascension-seton
     name: Ascension Seton
+    cms_match: "^ASCENSION|^DELL SETON|^DELL CHILDREN"
     cms_hpt_url: https://healthcare.ascension.org/cms-hpt.txt
     # Must START with these words: "Ascension St. Vincent Seton" is in Indiana and used to slip in.
     include: "^(Ascension Seton|Dell Children|Dell Seton)"
@@ -26,6 +29,7 @@ systems:
 
   - id: baylor-scott-white
     name: Baylor Scott & White
+    cms_match: "^BAYLOR SCOTT & WHITE"
     # Returned 404 on 2026-12-01, even in a browser. Files found on their pricing page instead.
     cms_hpt_url: https://www.bswhealth.com/cms-hpt.txt
     include: "Austin|Round Rock|Pflugerville|Buda|Taylor"
@@ -36,51 +40,61 @@ systems:
 
   - id: christus
     name: CHRISTUS Santa Rosa Hospital - San Marcos
+    cms_match: "^CHRISTUS"
     cms_hpt_url: https://www.christushealth.org/cms-hpt.txt
     include: "San Marcos"
 
   - id: texas-childrens
     name: Texas Children's Hospital North Austin
+    cms_match: "^TEXAS CHILDRENS"
     cms_hpt_url: https://www.texaschildrens.org/cms-hpt.txt
     include: "Austin"
 
   - id: westlake
     name: The Hospital at Westlake Medical Center
+    cms_match: "WESTLAKE MEDICAL CENTER"
     cms_hpt_url: https://westlakemedical.com/cms-hpt.txt
     include: ".*"
 
   - id: northwest-hills
     name: Northwest Hills Surgical Hospital
+    cms_match: "^NORTHWEST HILLS SURGICAL"
     cms_hpt_url: https://northwesthillssurgical.com/cms-hpt.txt
     include: ".*"
 
   - id: family-hospital-brushy-creek
     name: Family Hospital at Brushy Creek
+    cms_match: "^BRUSHY CREEK FAMILY"
     cms_hpt_url: https://familyhospitalsystems.com/cms-hpt.txt
     include: "Brushy Creek"
 
   - id: austin-state-hospital
     name: Austin State Hospital (Texas HHSC)
+    cms_match: "^AUSTIN STATE HOSPITAL"
     cms_hpt_url: https://www.hhs.texas.gov/cms-hpt.txt
     include: "Austin State"
 
   - id: austin-oaks
     name: Austin Oaks Hospital
+    cms_match: "^AUSTIN OAKS"
     cms_hpt_url: https://austinoakshospital.com/cms-hpt.txt
     include: ".*"
 
   - id: cross-creek
     name: Cross Creek Hospital
+    cms_match: "^CROSS CREEK"
     cms_hpt_url: https://www.crosscreekhospital.com/cms-hpt.txt
     include: ".*"
 
   - id: rock-springs
     name: Rock Springs
+    cms_match: "^ROCK SPRINGS"
     cms_hpt_url: https://rockspringshealth.com/cms-hpt.txt
     include: ".*"
 
   - id: georgetown-behavioral
     name: Georgetown Behavioral Health Institute
+    cms_match: "^GEORGETOWN BEHAVIORAL"
     cms_hpt_url: https://www.georgetownbehavioral.com/cms-hpt.txt
     # This file lists the whole parent company (Dallas, Houston, Arizona, California). Keep only ours.
     include: "Georgetown"
