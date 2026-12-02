@@ -26,6 +26,60 @@ systems:
 
   - id: baylor-scott-white
     name: Baylor Scott & White
-    # Returned 404 when checked on 2026-12-01. Kept so the failure is logged every run.
+    # Returned 404 on 2026-12-01, even in a browser. Files found on their pricing page instead.
     cms_hpt_url: https://www.bswhealth.com/cms-hpt.txt
     include: "Austin|Round Rock|Pflugerville|Buda|Taylor"
+    snapshot: config/snapshots/baylor-scott-white.cms-hpt.txt
+
+  # ---- Smaller systems and independent hospitals (added 2026-12-01) ----
+  # Each URL is the standard location the rule requires. `hpp discover` shows which ones answer.
+
+  - id: christus
+    name: CHRISTUS Santa Rosa Hospital - San Marcos
+    cms_hpt_url: https://www.christushealth.org/cms-hpt.txt
+    include: "San Marcos"
+
+  - id: texas-childrens
+    name: Texas Children's Hospital North Austin
+    cms_hpt_url: https://www.texaschildrens.org/cms-hpt.txt
+    include: "Austin"
+
+  - id: westlake
+    name: The Hospital at Westlake Medical Center
+    cms_hpt_url: https://westlakemedical.com/cms-hpt.txt
+    include: ".*"
+
+  - id: northwest-hills
+    name: Northwest Hills Surgical Hospital
+    cms_hpt_url: https://northwesthillssurgical.com/cms-hpt.txt
+    include: ".*"
+
+  - id: family-hospital-brushy-creek
+    name: Family Hospital at Brushy Creek
+    cms_hpt_url: https://familyhospitalsystems.com/cms-hpt.txt
+    include: "Brushy Creek"
+
+  - id: austin-state-hospital
+    name: Austin State Hospital (Texas HHSC)
+    cms_hpt_url: https://www.hhs.texas.gov/cms-hpt.txt
+    include: "Austin State"
+
+  - id: austin-oaks
+    name: Austin Oaks Hospital
+    cms_hpt_url: https://austinoakshospital.com/cms-hpt.txt
+    include: ".*"
+
+  - id: cross-creek
+    name: Cross Creek Hospital
+    cms_hpt_url: https://www.crosscreekhospital.com/cms-hpt.txt
+    include: ".*"
+
+  - id: rock-springs
+    name: Rock Springs
+    cms_hpt_url: https://rockspringshealth.com/cms-hpt.txt
+    include: ".*"
+
+  - id: georgetown-behavioral
+    name: Georgetown Behavioral Health Institute
+    cms_hpt_url: https://www.georgetownbehavioral.com/cms-hpt.txt
+    include: ".*"
