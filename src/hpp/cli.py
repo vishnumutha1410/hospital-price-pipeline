@@ -1,0 +1,113 @@
+"""Command line entry point.
+
+  hpp hospitals                      # Step 4: CMS hospital list for the region
+  hpp discover                       # Step 5: find every price file (no AWS needed)
+  hpp ingest --sample-mb 5 --limit 2 # Step 6: small test upload to S3
+  hpp ingest                         # Step 6: the real run, every file, full size
+"""
+import argparse
+import json
+import sys
+import time
+from datetime import datetime, timezone
+
+from hpp import cms_hospitals
+from hpp.config import ROOT, load_settings, load_systems
+from hpp.discover import discover
+
+DATA = ROOT / "data"
+
+
+def cmd_hospitals(args, settings, cfg) -> int:
+    rows = cms_hospitals.fetch_state(cfg["state"])
+    region = cms_hospitals.in_region(rows, cfg["counties"])
+    out = DATA / "reference" / f"cms_hospitals_{cfg['region']}.csv"
+    cms_hospitals.write_csv(region, out)
+    print(f"{len(rows)} hospitals in {cfg['state']}, {len(region)} in {cfg['region']}")
+    print(f"wrote {out.relative_to(ROOT)}")
+    return 0
+
+
+def run_discovery(cfg, only: str | None = None):
+    results = [discover(s) for s in cfg["systems"] if not only or s["id"] == only]
+    print(f"{'system':<22}{'status':<8}{'listed':>8}{'kept':>6}{'files':>7}  note")
+    for r in results:
+        print(f"{r.system_id:<22}{r.status:<8}{r.locations_listed:>8}{r.locations_kept:>6}"
+              f"{len(r.files):>7}  {r.error or ''}")
+    return results
+
+
+def cmd_discover(args, settings, cfg) -> int:
+    results = run_discovery(cfg, args.system)
+    out = DATA / "discovery.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps([{
+        "system_id": r.system_id, "status": r.status, "http_status": r.http_status, "error": r.error,
+        "locations_listed": r.locations_listed, "locations_kept": r.locations_kept,
+        "files": [{"file_name": f.file_name, "file_key": f.file_key, "locations": f.locations}
+                  for f in r.files],
+    } for r in results], indent=2))
+    total = sum(len(r.files) for r in results)
+    print(f"\n{total} unique price files. Details in {out.relative_to(ROOT)}")
+    return 0
+
+
+def cmd_ingest(args, settings, cfg) -> int:
+    import boto3
+
+    from hpp import manifest
+    from hpp.stream_to_s3 import ingest_file, to_dict
+
+    if not settings.bucket:
+        print("S3_BUCKET is not set. See the study guide, Step 2.", file=sys.stderr)
+        return 2
+    s3 = boto3.client("s3", region_name=settings.region)
+    latest = manifest.read_latest(s3, settings.bucket)
+    files = [f for r in run_discovery(cfg, args.system) for f in r.files]
+    if args.limit:
+        files = files[: args.limit]
+    max_bytes = int(args.sample_mb * 1024 * 1024) if args.sample_mb else None
+    now = datetime.now(timezone.utc)
+    run_ts, ingest_date = now.strftime("%Y%m%dT%H%M%SZ"), now.strftime("%Y-%m-%d")
+
+    records = []
+    print(f"\ningesting {len(files)} files into s3://{settings.bucket}"
+          + (f" (sample: first {args.sample_mb} MB each)" if max_bytes else ""))
+    for i, pf in enumerate(files, 1):
+        rec = ingest_file(s3, settings.bucket, pf, ingest_date, latest.get(pf.file_key), max_bytes)
+        records.append(to_dict(rec))
+        mb, gz = rec.raw_bytes / 1e6, rec.gzip_bytes / 1e6
+        print(f"[{i}/{len(files)}] {rec.status:<9} {pf.file_name[:60]:<60} "
+              f"{mb:9.1f} MB -> {gz:7.1f} MB gz  {rec.seconds:6.1f}s  {rec.error or ''}")
+        if i < len(files):
+            time.sleep(args.sleep)  # be polite to hospital servers
+
+    key = manifest.write_run(s3, settings.bucket, run_ts, records, latest)
+    ok = sum(r["status"] in ("ok", "sample", "unchanged") for r in records)
+    raw = sum(r["raw_bytes"] for r in records) / 1e9
+    gz = sum(r["gzip_bytes"] for r in records) / 1e9
+    print(f"\n{ok}/{len(records)} succeeded, {raw:.2f} GB read, {gz:.2f} GB stored. Manifest: {key}")
+    return 0 if ok == len(records) else 1
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(prog="hpp", description="Hospital price transparency pipeline")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("hospitals", help="download the CMS hospital list for the region")
+    d = sub.add_parser("discover", help="read cms-hpt.txt files and list unique price files")
+    d.add_argument("--system", help="only this system id from config/systems.yaml")
+    i = sub.add_parser("ingest", help="stream price files into S3")
+    i.add_argument("--system")
+    i.add_argument("--limit", type=int, help="only the first N files")
+    i.add_argument("--sample-mb", type=float, help="stop after this many MB per file (testing)")
+    i.add_argument("--sleep", type=float, default=2.0, help="seconds between files")
+    args = p.parse_args(argv)
+
+    settings = load_settings()
+    cfg = load_systems(settings.systems_file)
+    return {"hospitals": cmd_hospitals, "discover": cmd_discover, "ingest": cmd_ingest}[args.cmd](
+        args, settings, cfg)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
