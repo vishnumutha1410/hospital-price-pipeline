@@ -77,8 +77,9 @@ def cmd_ingest(args, settings, cfg) -> int:
         rec = ingest_file(s3, settings.bucket, pf, ingest_date, latest.get(pf.file_key), max_bytes)
         records.append(to_dict(rec))
         mb, gz = rec.raw_bytes / 1e6, rec.gzip_bytes / 1e6
+        how = f"{rec.detected_format} as-is" if rec.detected_format in ("zip", "gzip") else "gz"
         print(f"[{i}/{len(files)}] {rec.status:<9} {pf.file_name[:60]:<60} "
-              f"{mb:9.1f} MB -> {gz:7.1f} MB gz  {rec.seconds:6.1f}s  {rec.error or ''}")
+              f"{mb:9.1f} MB -> {gz:7.1f} MB {how:<10} {rec.seconds:6.1f}s  {rec.error or ''}")
         if i < len(files):
             time.sleep(args.sleep)  # be polite to hospital servers
 

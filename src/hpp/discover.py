@@ -72,13 +72,15 @@ def file_identity(mrf_url: str) -> tuple[str, str]:
     return f"{parts.netloc}{path}", path.rstrip("/").split("/")[-1]
 
 
-def dedupe(system_id: str, entries: list[dict], include: str) -> tuple[list[PriceFile], int]:
+def dedupe(system_id: str, entries: list[dict], include: str,
+           exclude: str | None = None) -> tuple[list[PriceFile], int]:
     pattern = re.compile(include, re.IGNORECASE)
+    skip = re.compile(exclude, re.IGNORECASE) if exclude else None
     files: dict[str, PriceFile] = {}
     kept = 0
     for e in entries:
         name = e.get("location-name", "")
-        if not pattern.search(name):
+        if not pattern.search(name) or (skip and skip.search(name)):
             continue
         kept += 1
         key, fname = file_identity(e["mrf-url"])
@@ -92,7 +94,8 @@ def _fill(res: DiscoveryResult, system: dict, text: str) -> bool:
     if not entries:
         return False
     res.locations_listed = len(entries)
-    res.files, res.locations_kept = dedupe(system["id"], entries, system.get("include", ".*"))
+    res.files, res.locations_kept = dedupe(system["id"], entries, system.get("include", ".*"),
+                                           system.get("exclude"))
     return True
 
 
