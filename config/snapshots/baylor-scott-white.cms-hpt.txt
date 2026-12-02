@@ -1,0 +1,24 @@
+# Built by hand from Baylor Scott & White's pricing page, not from a cms-hpt.txt.
+# Source: https://www.bswhealth.com/patient-tools/registration-and-billing/estimate-your-cost-of-care
+# Captured: 2026-12-01. https://www.bswhealth.com/cms-hpt.txt returned HTTP 404 (also in a browser).
+# Only the five Austin-area hospitals on the CMS list are included. Location names follow the CMS list.
+
+location-name: BAYLOR SCOTT & WHITE MEDICAL CENTER - AUSTIN
+source-page-url: https://www.bswhealth.com/patient-tools/registration-and-billing/estimate-your-cost-of-care
+mrf-url: https://wadcdn.azureedge.net/bswhealth/com/siteassets/pricing-transparency/813040663_baylor-scott--white-medical-center--austin_standardcharges.csv
+
+location-name: BAYLOR SCOTT & WHITE MEDICAL CENTER - BUDA
+source-page-url: https://www.bswhealth.com/patient-tools/registration-and-billing/estimate-your-cost-of-care
+mrf-url: https://wadcdn.azureedge.net/bswhealth/com/siteassets/pricing-transparency/813040663_baylor-scott--white-medical-center--buda_standardcharges.csv
+
+location-name: BAYLOR SCOTT & WHITE MEDICAL CENTER - PFLUGERVILLE
+source-page-url: https://www.bswhealth.com/patient-tools/registration-and-billing/estimate-your-cost-of-care
+mrf-url: https://wadcdn.azureedge.net/bswhealth/com/siteassets/pricing-transparency/813040663_baylor-scott--white-medical-center--pflugerville_standardcharges.csv
+
+location-name: BAYLOR SCOTT & WHITE MEDICAL CENTER - ROUND ROCK
+source-page-url: https://www.bswhealth.com/patient-tools/registration-and-billing/estimate-your-cost-of-care
+mrf-url: https://wadcdn.azureedge.net/bswhealth/com/siteassets/pricing-transparency/203749695_baylor-scott--white-medical-center--round-rock_standardcharges.csv
+
+location-name: BAYLOR SCOTT & WHITE MEDICAL CENTER - TAYLOR
+source-page-url: https://www.bswhealth.com/patient-tools/registration-and-billing/estimate-your-cost-of-care
+mrf-url: https://wadcdn.azureedge.net/bswhealth/com/siteassets/pricing-transparency/741595711_baylor-scott--white-medical-center--taylor_standardcharges.csv
