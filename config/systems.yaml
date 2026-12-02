@@ -1,6 +1,7 @@
 # Hospital systems to crawl.
 # Each system publishes a cms-hpt.txt that lists its locations and their price files (MRFs).
 # `include` is a regex on location-name: only matching locations are kept.
+# `exclude` (optional) drops matches, for names the include regex can't separate cleanly.
 # Add a system here when you find its cms-hpt.txt (see the study guide, Step 5).
 
 region: austin-metro
@@ -18,7 +19,10 @@ systems:
   - id: ascension-seton
     name: Ascension Seton
     cms_hpt_url: https://healthcare.ascension.org/cms-hpt.txt
-    include: "Seton|Dell Children|Dell Seton"
+    # Must START with these words: "Ascension St. Vincent Seton" is in Indiana and used to slip in.
+    include: "^(Ascension Seton|Dell Children|Dell Seton)"
+    # Highland Lakes is in Burnet County, outside the five counties above.
+    exclude: "Highland Lakes"
 
   - id: baylor-scott-white
     name: Baylor Scott & White
