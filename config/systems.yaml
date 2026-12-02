@@ -12,6 +12,8 @@ systems:
     name: St. David's HealthCare (HCA)
     cms_hpt_url: https://stdavids.com/cms-hpt.txt
     include: ".*"
+    # The live URL answers scripts with HTTP 429 (checked 2026-12-01). Used only if live fails.
+    snapshot: config/snapshots/st-davids.cms-hpt.txt
 
   - id: ascension-seton
     name: Ascension Seton
