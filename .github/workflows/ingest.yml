@@ -1,0 +1,45 @@
+name: ingest
+
+# Runs in GitHub's cloud, so price files stream hospital -> S3 without touching your laptop.
+on:
+  workflow_dispatch:
+    inputs:
+      sample_mb:
+        description: "Only read this many MB per file (leave empty for full files)"
+        required: false
+        default: "5"
+      limit:
+        description: "Only the first N files (leave empty for all)"
+        required: false
+        default: "2"
+      system:
+        description: "Only this system id from config/systems.yaml (leave empty for all)"
+        required: false
+        default: ""
+  schedule:
+    - cron: "17 9 * * 1"   # every Monday 09:17 UTC; unchanged files are skipped
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      S3_BUCKET: ${{ vars.S3_BUCKET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e .
+      - name: Discover price files
+        run: hpp discover
+      - name: Stream price files to S3
+        run: |
+          ARGS=""
+          if [ -n "${{ github.event.inputs.sample_mb }}" ]; then ARGS="$ARGS --sample-mb ${{ github.event.inputs.sample_mb }}"; fi
+          if [ -n "${{ github.event.inputs.limit }}" ]; then ARGS="$ARGS --limit ${{ github.event.inputs.limit }}"; fi
+          if [ -n "${{ github.event.inputs.system }}" ]; then ARGS="$ARGS --system ${{ github.event.inputs.system }}"; fi
+          hpp ingest $ARGS
