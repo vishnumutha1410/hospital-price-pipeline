@@ -1,6 +1,6 @@
 name: ingest
 
-# Runs in GitHub's cloud, so price files stream hospital -> S3 without touching your laptop.
+# Streams the price files to S3 from a GitHub runner.
 on:
   workflow_dispatch:
     inputs:
