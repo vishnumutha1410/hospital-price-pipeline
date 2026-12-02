@@ -2,6 +2,7 @@
 
   hpp hospitals                      # Step 4: CMS hospital list for the region
   hpp discover                       # Step 5: find every price file (no AWS needed)
+  hpp coverage                       # Step 5b: which CMS hospitals have a price file
   hpp ingest --sample-mb 5 --limit 2 # Step 6: small test upload to S3
   hpp ingest                         # Step 6: the real run, every file, full size
 """
@@ -52,6 +53,32 @@ def cmd_discover(args, settings, cfg) -> int:
     return 0
 
 
+def cmd_coverage(args, settings, cfg) -> int:
+    import csv
+
+    from hpp import coverage
+
+    ref = DATA / "reference" / f"cms_hospitals_{cfg['region']}.csv"
+    disc = DATA / "discovery.json"
+    for path, cmd in ((ref, "hpp hospitals"), (disc, "hpp discover")):
+        if not path.exists():
+            print(f"{path.relative_to(ROOT)} not found. Run `{cmd}` first.", file=sys.stderr)
+            return 2
+    with ref.open(encoding="utf-8") as f:
+        hospitals = list(csv.DictReader(f))
+    rows = coverage.build(hospitals, cfg["systems"], json.loads(disc.read_text()))
+    rows.sort(key=lambda r: (r.status != "covered", r.system_id, r.facility_name))
+    print(f"{'hospital':<48}{'city':<14}{'system':<30}{'status':<11}reason")
+    for r in rows:
+        print(f"{r.facility_name[:47]:<48}{r.city[:13]:<14}{r.system_id[:29]:<30}{r.status:<11}{r.reason}")
+    out = DATA / "coverage.csv"
+    coverage.write_csv(rows, out)
+    covered = sum(r.status == "covered" for r in rows)
+    print(f"\n{covered} of {len(rows)} hospitals covered ({covered / max(len(rows), 1):.0%}). "
+          f"Details in {out.relative_to(ROOT)}")
+    return 0 if all(r.status in ("covered", "missing") for r in rows) else 1
+
+
 def cmd_ingest(args, settings, cfg) -> int:
     import boto3
 
@@ -97,6 +124,7 @@ def main(argv=None) -> int:
     sub.add_parser("hospitals", help="download the CMS hospital list for the region")
     d = sub.add_parser("discover", help="read cms-hpt.txt files and list unique price files")
     d.add_argument("--system", help="only this system id from config/systems.yaml")
+    sub.add_parser("coverage", help="match the CMS hospital list against discovered price files")
     i = sub.add_parser("ingest", help="stream price files into S3")
     i.add_argument("--system")
     i.add_argument("--limit", type=int, help="only the first N files")
@@ -106,7 +134,9 @@ def main(argv=None) -> int:
 
     settings = load_settings()
     cfg = load_systems(settings.systems_file)
-    return {"hospitals": cmd_hospitals, "discover": cmd_discover, "ingest": cmd_ingest}[args.cmd](
+    commands = {"hospitals": cmd_hospitals, "discover": cmd_discover, "coverage": cmd_coverage,
+                "ingest": cmd_ingest}
+    return commands[args.cmd](
         args, settings, cfg)
 
 
