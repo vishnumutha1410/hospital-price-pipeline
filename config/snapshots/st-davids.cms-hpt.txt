@@ -1,0 +1,125 @@
+# Snapshot of https://www.stdavids.com/cms-hpt.txt
+# Captured: 2026-12-01, by opening the URL in a normal web browser.
+# Why: the live URL answers automated requests with HTTP 429 (Too Many Requests) on every try.
+# The pipeline always tries the live file first and uses this copy only when that fails.
+# Lines starting with # are ignored by the parser.
+
+location-name: HEART HOSPITAL OF AUSTIN
+source-page-url: https://stdavids.com/about/legal/pricing-transparency-cms-required-file-of-standard-charges.dot
+mrf-url: https://stctrprodsnsvc00455826e6.blob.core.windows.net/pt-final-posting-files/74-2781812_HEART-HOSP-OF-AUSTIN_standardcharges.json?si=dpx-pt-json-access-policy&spr=https&sv=2026-02-06&sr=c&sig=ks%2BgfAjyEHlZmeP2PYJ%2f9NpMuCoRStjTb2bhIy9Y6LM%3D
+contact-name: HEART HOSPITAL OF AUSTIN MRF Team
+contact-email: HEARTHOSPITALOFAUSTINMRFTeam@HCAHealthcare.com
+
+location-name: ST. DAVID'S GEORGETOWN
+source-page-url: https://stdavids.com/about/legal/pricing-transparency-cms-required-file-of-standard-charges.dot
+mrf-url: https://stctrprodsnsvc00455826e6.blob.core.windows.net/pt-final-posting-files/74-2781812_ST.-DAVID'S-GEORGETOWN-HOSPITAL_standardcharges.json?si=dpx-pt-json-access-policy&spr=https&sv=2026-02-06&sr=c&sig=ks%2BgfAjyEHlZmeP2PYJ%2f9NpMuCoRStjTb2bhIy9Y6LM%3D
+contact-name: ST. DAVID'S GEORGE TOWN MRF Team
+contact-email: STDAVIDSGEORGETOWNMRFTeam@HCAHealthcare.com
+
+location-name: ST DAVID'S MEDICAL CENTER
+source-page-url: https://stdavids.com/about/legal/pricing-transparency-cms-required-file-of-standard-charges.dot
+mrf-url: https://stctrprodsnsvc00455826e6.blob.core.windows.net/pt-final-posting-files/74-2781812_ST.-DAVID'S-MEDICAL-CENTER_standardcharges.json?si=dpx-pt-json-access-policy&spr=https&sv=2026-02-06&sr=c&sig=ks%2BgfAjyEHlZmeP2PYJ%2f9NpMuCoRStjTb2bhIy9Y6LM%3D
+contact-name: ST DAVID'S MEDICAL CENTER MRF Team
+contact-email: STDAVIDSMEDICALCENTERMRFTeam@HCAHealthcare.com
+
+location-name: ST. DAVID'S EMERGENCY CENTER – MANOR
+source-page-url: https://stdavids.com/about/legal/pricing-transparency-cms-required-file-of-standard-charges.dot
+mrf-url: https://stctrprodsnsvc00455826e6.blob.core.windows.net/pt-final-posting-files/74-2781812_ST.-DAVID'S-MEDICAL-CENTER_standardcharges.json?si=dpx-pt-json-access-policy&spr=https&sv=2026-02-06&sr=c&sig=ks%2BgfAjyEHlZmeP2PYJ%2f9NpMuCoRStjTb2bhIy9Y6LM%3D
+contact-name: ST DAVID'S MEDICAL CENTER MRF Team
+contact-email: STDAVIDSMEDICALCENTERMRFTeam@HCAHealthcare.com
+
+location-name: ST. DAVID'S EMERGENCY CENTER – MUELLER
+source-page-url: https://stdavids.com/about/legal/pricing-transparency-cms-required-file-of-standard-charges.dot
+mrf-url: https://stctrprodsnsvc00455826e6.blob.core.windows.net/pt-final-posting-files/74-2781812_ST.-DAVID'S-MEDICAL-CENTER_standardcharges.json?si=dpx-pt-json-access-policy&spr=https&sv=2026-02-06&sr=c&sig=ks%2BgfAjyEHlZmeP2PYJ%2f9NpMuCoRStjTb2bhIy9Y6LM%3D
+contact-name: ST DAVID'S MEDICAL CENTER MRF Team
+contact-email: STDAVIDSMEDICALCENTERMRFTeam@HCAHealthcare.com
+
+location-name: ST. DAVID'S EMERGENCY CENTER – RIVERSIDE
+source-page-url: https://stdavids.com/about/legal/pricing-transparency-cms-required-file-of-standard-charges.dot
+mrf-url: https://stctrprodsnsvc00455826e6.blob.core.windows.net/pt-final-posting-files/74-2781812_ST.-DAVID'S-MEDICAL-CENTER_standardcharges.json?si=dpx-pt-json-access-policy&spr=https&sv=2026-02-06&sr=c&sig=ks%2BgfAjyEHlZmeP2PYJ%2f9NpMuCoRStjTb2bhIy9Y6LM%3D
+contact-name: ST DAVID'S MEDICAL CENTER MRF Team
+contact-email: STDAVIDSMEDICALCENTERMRFTeam@HCAHealthcare.com
+
+location-name: NORTH AUSTIN MEDICAL CENTER
+source-page-url: https://stdavids.com/about/legal/pricing-transparency-cms-required-file-of-standard-charges.dot
+mrf-url: https://stctrprodsnsvc00455826e6.blob.core.windows.net/pt-final-posting-files/74-2781812_ST.-DAVID'S-NORTH-AUSTIN-MEDICAL-CENTER_standardcharges.json?si=dpx-pt-json-access-policy&spr=https&sv=2026-02-06&sr=c&sig=ks%2BgfAjyEHlZmeP2PYJ%2f9NpMuCoRStjTb2bhIy9Y6LM%3D
+contact-name: NORTH AUSTIN MEDICAL CENTER MRF Team
+contact-email: NORTHAUSTINMEDICALCENTERMRFTeam@HCAHealthcare.com
+
+location-name: ST. DAVID'S EMERGENCY CENTER – WELLS BRANCH
+source-page-url: https://stdavids.com/about/legal/pricing-transparency-cms-required-file-of-standard-charges.dot
+mrf-url: https://stctrprodsnsvc00455826e6.blob.core.windows.net/pt-final-posting-files/74-2781812_ST.-DAVID'S-NORTH-AUSTIN-MEDICAL-CENTER_standardcharges.json?si=dpx-pt-json-access-policy&spr=https&sv=2026-02-06&sr=c&sig=ks%2BgfAjyEHlZmeP2PYJ%2f9NpMuCoRStjTb2bhIy9Y6LM%3D
+contact-name: NORTH AUSTIN MEDICAL CENTER MRF Team
+contact-email: NORTHAUSTINMEDICALCENTERMRFTeam@HCAHealthcare.com
+
+location-name: ST. DAVID'S EMERGENCY CENTER – ANDERSON MILL
+source-page-url: https://stdavids.com/about/legal/pricing-transparency-cms-required-file-of-standard-charges.dot
+mrf-url: https://stctrprodsnsvc00455826e6.blob.core.windows.net/pt-final-posting-files/74-2781812_ST.-DAVID'S-NORTH-AUSTIN-MEDICAL-CENTER_standardcharges.json?si=dpx-pt-json-access-policy&spr=https&sv=2026-02-06&sr=c&sig=ks%2BgfAjyEHlZmeP2PYJ%2f9NpMuCoRStjTb2bhIy9Y6LM%3D
+contact-name: NORTH AUSTIN MEDICAL CENTER MRF Team
+contact-email: NORTHAUSTINMEDICALCENTERMRFTeam@HCAHealthcare.com
+
+location-name: ST. DAVID'S EMERGENCY CENTER – ARBORETUM
+source-page-url: https://stdavids.com/about/legal/pricing-transparency-cms-required-file-of-standard-charges.dot
+mrf-url: https://stctrprodsnsvc00455826e6.blob.core.windows.net/pt-final-posting-files/74-2781812_ST.-DAVID'S-NORTH-AUSTIN-MEDICAL-CENTER_standardcharges.json?si=dpx-pt-json-access-policy&spr=https&sv=2026-02-06&sr=c&sig=ks%2BgfAjyEHlZmeP2PYJ%2f9NpMuCoRStjTb2bhIy9Y6LM%3D
+contact-name: NORTH AUSTIN MEDICAL CENTER MRF Team
+contact-email: NORTHAUSTINMEDICALCENTERMRFTeam@HCAHealthcare.com
+
+location-name: ST. DAVID'S EMERGENCY CENTER PFLUGERVILLE
+source-page-url: https://stdavids.com/about/legal/pricing-transparency-cms-required-file-of-standard-charges.dot
+mrf-url: https://stctrprodsnsvc00455826e6.blob.core.windows.net/pt-final-posting-files/74-2781812_ST.-DAVID'S-NORTH-AUSTIN-MEDICAL-CENTER_standardcharges.json?si=dpx-pt-json-access-policy&spr=https&sv=2026-02-06&sr=c&sig=ks%2BgfAjyEHlZmeP2PYJ%2f9NpMuCoRStjTb2bhIy9Y6LM%3D
+contact-name: NORTH AUSTIN MEDICAL CENTER MRF Team
+contact-email: NORTHAUSTINMEDICALCENTERMRFTeam@HCAHealthcare.com
+
+location-name: ST DAVID'S REHABILITATION HOSPITAL
+source-page-url: https://stdavids.com/about/legal/pricing-transparency-cms-required-file-of-standard-charges.dot
+mrf-url: https://stctrprodsnsvc00455826e6.blob.core.windows.net/pt-final-posting-files/74-2781812_ST-DAVIDS-REHAB_standardcharges.json?si=dpx-pt-json-access-policy&spr=https&sv=2026-02-06&sr=c&sig=ks%2BgfAjyEHlZmeP2PYJ%2f9NpMuCoRStjTb2bhIy9Y6LM%3D
+contact-name: ST DAVID'S MEDICAL CENTER MRF Team
+contact-email: STDAVIDSMEDICALCENTERMRFTeam@HCAHealthcare.com
+
+location-name: ROUND ROCK MEDICAL CENTER
+source-page-url: https://stdavids.com/about/legal/pricing-transparency-cms-required-file-of-standard-charges.dot
+mrf-url: https://stctrprodsnsvc00455826e6.blob.core.windows.net/pt-final-posting-files/74-2781812_ST.-DAVID'S-ROUND-ROCK-MEDICAL-CENTER_standardcharges.json?si=dpx-pt-json-access-policy&spr=https&sv=2026-02-06&sr=c&sig=ks%2BgfAjyEHlZmeP2PYJ%2f9NpMuCoRStjTb2bhIy9Y6LM%3D
+contact-name: ROUND ROCK MEDICAL CENTER MRF Team
+contact-email: ROUNDROCKMEDICALCENTERMRFTeam@HCAHealthcare.com
+
+location-name: ST. DAVID'S EMERGENCY CENTER - LEANDER
+source-page-url: https://stdavids.com/about/legal/pricing-transparency-cms-required-file-of-standard-charges.dot
+mrf-url: https://stctrprodsnsvc00455826e6.blob.core.windows.net/pt-final-posting-files/74-2781812_ST.-DAVID'S-ROUND-ROCK-MEDICAL-CENTER_standardcharges.json?si=dpx-pt-json-access-policy&spr=https&sv=2026-02-06&sr=c&sig=ks%2BgfAjyEHlZmeP2PYJ%2f9NpMuCoRStjTb2bhIy9Y6LM%3D
+contact-name: ROUND ROCK MEDICAL CENTER MRF Team
+contact-email: ROUNDROCKMEDICALCENTERMRFTeam@HCAHealthcare.com
+
+location-name: HEART HOSPITAL OF AUSTIN AT ST DAVIDS ROUND ROCK
+source-page-url: https://stdavids.com/about/legal/pricing-transparency-cms-required-file-of-standard-charges.dot
+mrf-url: https://stctrprodsnsvc00455826e6.blob.core.windows.net/pt-final-posting-files/74-2781812_HEART-HOSP-OF-AUSTIN-AT-ST.-DAVID'S-ROUND-ROCK_standardcharges.json?si=dpx-pt-json-access-policy&spr=https&sv=2026-02-06&sr=c&sig=ks%2BgfAjyEHlZmeP2PYJ%2f9NpMuCoRStjTb2bhIy9Y6LM%3D
+contact-name: ROUND ROCK MEDICAL CENTER MRF Team
+contact-email: ROUNDROCKMEDICALCENTERMRFTeam@HCAHealthcare.com
+
+location-name: SOUTH AUSTIN MEDICAL CENTER
+source-page-url: https://stdavids.com/about/legal/pricing-transparency-cms-required-file-of-standard-charges.dot
+mrf-url: https://stctrprodsnsvc00455826e6.blob.core.windows.net/pt-final-posting-files/74-2781812_ST.-DAVID'S-SOUTH-AUSTIN-MEDICAL-CENTER_standardcharges.json?si=dpx-pt-json-access-policy&spr=https&sv=2026-02-06&sr=c&sig=ks%2BgfAjyEHlZmeP2PYJ%2f9NpMuCoRStjTb2bhIy9Y6LM%3D
+contact-name: SOUTH AUSTIN MEDICAL CENTER MRF Team
+contact-email: SOUTHAUSTINMEDICALCENTERMRFTeam@HCAHealthcare.com
+
+location-name: ST. DAVID'S EMERGENCY CENTER - BASTROP
+source-page-url: https://stdavids.com/about/legal/pricing-transparency-cms-required-file-of-standard-charges.dot
+mrf-url: https://stctrprodsnsvc00455826e6.blob.core.windows.net/pt-final-posting-files/74-2781812_ST.-DAVID'S-SOUTH-AUSTIN-MEDICAL-CENTER_standardcharges.json?si=dpx-pt-json-access-policy&spr=https&sv=2026-02-06&sr=c&sig=ks%2BgfAjyEHlZmeP2PYJ%2f9NpMuCoRStjTb2bhIy9Y6LM%3D
+contact-name: SOUTH AUSTIN MEDICAL CENTER MRF Team
+contact-email: SOUTHAUSTINMEDICALCENTERMRFTeam@HCAHealthcare.com
+
+location-name: ST. DAVID'S EMERGENCY CENTER - BEE CAVE
+source-page-url: https://stdavids.com/about/legal/pricing-transparency-cms-required-file-of-standard-charges.dot
+mrf-url: https://stctrprodsnsvc00455826e6.blob.core.windows.net/pt-final-posting-files/74-2781812_ST.-DAVID'S-SOUTH-AUSTIN-MEDICAL-CENTER_standardcharges.json?si=dpx-pt-json-access-policy&spr=https&sv=2026-02-06&sr=c&sig=ks%2BgfAjyEHlZmeP2PYJ%2f9NpMuCoRStjTb2bhIy9Y6LM%3D
+contact-name: SOUTH AUSTIN MEDICAL CENTER MRF Team
+contact-email: SOUTHAUSTINMEDICALCENTERMRFTeam@HCAHealthcare.com
+
+location-name: ST. DAVID'S EMERGENCY CENTER – SOUTH LAMAR
+source-page-url: https://stdavids.com/about/legal/pricing-transparency-cms-required-file-of-standard-charges.dot
+mrf-url: https://stctrprodsnsvc00455826e6.blob.core.windows.net/pt-final-posting-files/74-2781812_ST.-DAVID'S-SOUTH-AUSTIN-MEDICAL-CENTER_standardcharges.json?si=dpx-pt-json-access-policy&spr=https&sv=2026-02-06&sr=c&sig=ks%2BgfAjyEHlZmeP2PYJ%2f9NpMuCoRStjTb2bhIy9Y6LM%3D
+contact-name: SOUTH AUSTIN MEDICAL CENTER MRF Team
+contact-email: SOUTHAUSTINMEDICALCENTERMRFTeam@HCAHealthcare.com
+
+location-name: ST. DAVID'S SURGICAL HOSPITAL
+source-page-url: https://stdavids.com/about/legal/pricing-transparency-cms-required-file-of-standard-charges.dot
+mrf-url: https://stctrprodsnsvc00455826e6.blob.core.windows.net/pt-final-posting-files/74-2781812_ST.DAVIDS-SURGICAL-HOSPITAL_standardcharges.json?si=dpx-pt-json-access-policy&spr=https&sv=2026-02-06&sr=c&sig=ks%2BgfAjyEHlZmeP2PYJ%2f9NpMuCoRStjTb2bhIy9Y6LM%3D
+contact-name: ST. DAVID'S SURGICAL HOSPITAL MRF Team
+contact-email: STDAVIDSSURGICALHOSPITALMRFTeam@HCAHealthcare.com
