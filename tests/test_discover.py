@@ -1,0 +1,48 @@
+from hpp.discover import dedupe, file_identity, parse_cms_hpt
+
+# Shaped like the real St. David's file: two ERs share their parent hospital's price file,
+# and every URL carries a signature in the query string.
+SAMPLE = """location-name: ST DAVID'S MEDICAL CENTER
+source-page-url: https://example.org/pricing
+mrf-url: https://blob.example.net/files/74-2781812_ST.-DAVID'S-MEDICAL-CENTER_standardcharges.json?sig=AAA
+contact-name: MRF Team
+contact-email: team@example.org
+
+location-name: ST. DAVID'S EMERGENCY CENTER - MANOR
+source-page-url: https://example.org/pricing
+mrf-url: https://blob.example.net/files/74-2781812_ST.-DAVID'S-MEDICAL-CENTER_standardcharges.json?sig=BBB
+
+location-name:  Ascension Seton Northwest (Ascension Seton)\r
+mrf-url: https://other.example.net/tx-csv/741109643-112413705.csv
+location-name: Ascension Providence
+mrf-url: https://other.example.net/tx-csv/741109636_ascension-providence.csv
+
+location-name: Broken block with no file
+contact-name: nobody
+"""
+
+
+def test_parse_keeps_only_blocks_with_a_file():
+    entries = parse_cms_hpt(SAMPLE)
+    assert len(entries) == 4
+    assert entries[2]["location-name"] == "Ascension Seton Northwest (Ascension Seton)"
+
+
+def test_identity_ignores_signature():
+    a, _ = file_identity("https://h/x/file.json?sig=1")
+    b, name = file_identity("https://h/x/file.json?sig=2")
+    assert a == b
+    assert name == "file.json"
+
+
+def test_shared_files_are_deduplicated():
+    files, kept = dedupe("st-davids", parse_cms_hpt(SAMPLE), "DAVID")
+    assert kept == 2
+    assert len(files) == 1
+    assert files[0].locations == ["ST DAVID'S MEDICAL CENTER", "ST. DAVID'S EMERGENCY CENTER - MANOR"]
+
+
+def test_include_filter_drops_other_regions():
+    files, kept = dedupe("ascension-seton", parse_cms_hpt(SAMPLE), "Seton|Dell")
+    assert kept == 1
+    assert files[0].file_name == "741109643-112413705.csv"
