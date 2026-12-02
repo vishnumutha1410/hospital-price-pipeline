@@ -1,9 +1,7 @@
-# Hospital systems to crawl.
-# Each system publishes a cms-hpt.txt that lists its locations and their price files (MRFs).
-# `include` is a regex on location-name: only matching locations are kept.
-# `exclude` (optional) drops matches, for names the include regex can't separate cleanly.
-# `cms_match` is a regex on the CMS facility_name, used by `hpp coverage` (Step 5b).
-# Add a system here when you find its cms-hpt.txt (see the study guide, Step 5).
+# Hospital systems and where their cms-hpt.txt lives.
+#   include / exclude  regex on location-name, keeps only Austin-area locations
+#   cms_match          regex on the CMS facility name (used by hpp coverage)
+#   snapshot           saved copy, only used if the live cms-hpt.txt can't be fetched
 
 region: austin-metro
 counties: [TRAVIS, WILLIAMSON, HAYS, BASTROP, CALDWELL]
@@ -35,8 +33,7 @@ systems:
     include: "Austin|Round Rock|Pflugerville|Buda|Taylor"
     snapshot: config/snapshots/baylor-scott-white.cms-hpt.txt
 
-  # ---- Smaller systems and independent hospitals (added 2026-12-01) ----
-  # Each URL is the standard location the rule requires. `hpp discover` shows which ones answer.
+  # smaller systems and independent hospitals
 
   - id: christus
     name: CHRISTUS Santa Rosa Hospital - San Marcos
