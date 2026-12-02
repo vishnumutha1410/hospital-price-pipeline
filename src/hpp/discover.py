@@ -13,8 +13,10 @@ so we deduplicate by the file URL without its query string (signatures change ev
 """
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+from hpp.config import ROOT
 from hpp.http import TIMEOUT, session
 
 
@@ -31,7 +33,7 @@ class PriceFile:
 class DiscoveryResult:
     system_id: str
     cms_hpt_url: str
-    status: str                       # "ok" or "error"
+    status: str                       # "ok", "snapshot" (live failed, saved copy used) or "error"
     http_status: int | None = None
     error: str | None = None
     locations_listed: int = 0
@@ -44,6 +46,8 @@ def parse_cms_hpt(text: str) -> list[dict]:
     entries, current = [], {}
     for raw in text.replace("\r\n", "\n").split("\n"):
         line = raw.strip()
+        if line.startswith("#"):
+            continue                  # comments, used in saved snapshots
         if not line:
             if current:
                 entries.append(current)
@@ -83,21 +87,37 @@ def dedupe(system_id: str, entries: list[dict], include: str) -> tuple[list[Pric
     return list(files.values()), kept
 
 
+def _fill(res: DiscoveryResult, system: dict, text: str) -> bool:
+    entries = parse_cms_hpt(text)
+    if not entries:
+        return False
+    res.locations_listed = len(entries)
+    res.files, res.locations_kept = dedupe(system["id"], entries, system.get("include", ".*"))
+    return True
+
+
 def discover(system: dict) -> DiscoveryResult:
+    """Try the live cms-hpt.txt first. If that fails and the system has a saved snapshot,
+    use the snapshot and say so in the result. Never silently pretend the live file worked."""
     res = DiscoveryResult(system["id"], system["cms_hpt_url"], status="error")
     try:
         r = session().get(system["cms_hpt_url"], timeout=TIMEOUT)
         res.http_status = r.status_code
         if r.status_code != 200:
             res.error = f"HTTP {r.status_code}"
+        elif _fill(res, system, r.text):
+            res.status = "ok"
             return res
-        entries = parse_cms_hpt(r.text)
-        if not entries:
+        else:
             res.error = "no mrf-url entries found (page may not be a cms-hpt.txt)"
-            return res
-        res.locations_listed = len(entries)
-        res.files, res.locations_kept = dedupe(system["id"], entries, system.get("include", ".*"))
-        res.status = "ok"
     except Exception as exc:  # network errors are logged, never crash the whole run
-        res.error = f"{type(exc).__name__}: {exc}"
+        reason = getattr(exc, "args", [""])[0]
+        res.error = f"{type(exc).__name__}: {reason}"[:160]
+
+    snapshot = system.get("snapshot")
+    if snapshot:
+        path = Path(snapshot) if Path(snapshot).is_absolute() else ROOT / snapshot
+        if path.exists() and _fill(res, system, path.read_text(encoding="utf-8")):
+            res.status = "snapshot"
+            res.error = f"live failed ({res.error}); used {snapshot}"
     return res
