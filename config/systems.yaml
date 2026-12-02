@@ -82,4 +82,5 @@ systems:
   - id: georgetown-behavioral
     name: Georgetown Behavioral Health Institute
     cms_hpt_url: https://www.georgetownbehavioral.com/cms-hpt.txt
-    include: ".*"
+    # This file lists the whole parent company (Dallas, Houston, Arizona, California). Keep only ours.
+    include: "Georgetown"
