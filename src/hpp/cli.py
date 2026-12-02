@@ -30,9 +30,9 @@ def cmd_hospitals(args, settings, cfg) -> int:
 
 def run_discovery(cfg, only: str | None = None):
     results = [discover(s) for s in cfg["systems"] if not only or s["id"] == only]
-    print(f"{'system':<22}{'status':<8}{'listed':>8}{'kept':>6}{'files':>7}  note")
+    print(f"{'system':<30}{'status':<9}{'listed':>7}{'kept':>6}{'files':>7}  note")
     for r in results:
-        print(f"{r.system_id:<22}{r.status:<8}{r.locations_listed:>8}{r.locations_kept:>6}"
+        print(f"{r.system_id:<30}{r.status:<9}{r.locations_listed:>7}{r.locations_kept:>6}"
               f"{len(r.files):>7}  {r.error or ''}")
     return results
 
