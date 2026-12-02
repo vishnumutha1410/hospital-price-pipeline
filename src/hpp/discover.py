@@ -1,15 +1,13 @@
-"""Step 5: read each system's cms-hpt.txt and turn it into a deduplicated list of price files.
+"""Parse each system's cms-hpt.txt into a list of unique price files.
 
-cms-hpt.txt is a plain-text file of blocks separated by blank lines:
+cms-hpt.txt is blocks of "key: value" lines separated by blank lines, e.g.
 
     location-name: HEART HOSPITAL OF AUSTIN
-    source-page-url: https://...
     mrf-url: https://...json?sig=...
-    contact-name: ...
-    contact-email: ...
 
-Several locations often point at the SAME file (an ER sharing its parent hospital's file),
-so we deduplicate by the file URL without its query string (signatures change every run).
+A lot of locations share one file (ERs usually point to their parent hospital), so files are
+deduplicated on the URL without the query string. The query string is often a signature
+that changes between fetches.
 """
 import re
 from dataclasses import dataclass, field
@@ -100,8 +98,8 @@ def _fill(res: DiscoveryResult, system: dict, text: str) -> bool:
 
 
 def discover(system: dict) -> DiscoveryResult:
-    """Try the live cms-hpt.txt first. If that fails and the system has a saved snapshot,
-    use the snapshot and say so in the result. Never silently pretend the live file worked."""
+    """Fetch the live cms-hpt.txt. If that fails and a snapshot is configured, use the snapshot
+    and set status to "snapshot" so it's clear the live file didn't work."""
     res = DiscoveryResult(system["id"], system["cms_hpt_url"], status="error")
     try:
         r = session().get(system["cms_hpt_url"], timeout=TIMEOUT)

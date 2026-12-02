@@ -1,8 +1,7 @@
-"""Coverage report: which hospitals on the CMS list do we actually have price files for?
+"""Compare the CMS hospital list with what discovery found.
 
-Each system in config/systems.yaml has a `cms_match` regex on the CMS facility_name.
-Every CMS hospital should match exactly one system. A hospital that matches none is a
-new hospital we have not added yet; one that matches two means a regex is too loose.
+Each system has a cms_match regex on the CMS facility name. A hospital that matches no
+system is "unassigned", one that matches more than one is "ambiguous".
 """
 import csv
 import re

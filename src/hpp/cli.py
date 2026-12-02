@@ -1,10 +1,9 @@
-"""Command line entry point.
+"""hpp command line.
 
-  hpp hospitals                      # Step 4: CMS hospital list for the region
-  hpp discover                       # Step 5: find every price file (no AWS needed)
-  hpp coverage                       # Step 5b: which CMS hospitals have a price file
-  hpp ingest --sample-mb 5 --limit 2 # Step 6: small test upload to S3
-  hpp ingest                         # Step 6: the real run, every file, full size
+  hpp hospitals   CMS hospital list for the region
+  hpp discover    read each system's cms-hpt.txt and list the price files
+  hpp coverage    which CMS hospitals have a price file
+  hpp ingest      stream the price files to S3 (--sample-mb / --limit for testing)
 """
 import argparse
 import json
@@ -86,7 +85,7 @@ def cmd_ingest(args, settings, cfg) -> int:
     from hpp.stream_to_s3 import ingest_file, to_dict
 
     if not settings.bucket:
-        print("S3_BUCKET is not set. See the study guide, Step 2.", file=sys.stderr)
+        print("S3_BUCKET is not set (see .env.example).", file=sys.stderr)
         return 2
     s3 = boto3.client("s3", region_name=settings.region)
     latest = manifest.read_latest(s3, settings.bucket)

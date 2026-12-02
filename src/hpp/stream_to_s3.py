@@ -1,15 +1,9 @@
-"""Step 6: stream a price file from the hospital straight into S3, gzipped, never touching disk.
+"""Stream one price file from the hospital to S3 without writing it to disk.
 
-How it works:
-  1. HEAD the URL for size and last-modified. If both match the last successful run, skip it.
-     Only a 200 answer is trusted: some servers (Ascension) answer HEAD with 404 but serve GET fine.
-  2. GET with stream=True and read 1 MB at a time.
-  3. Each chunk is hashed (sha256 of the ORIGINAL bytes) and gzip-compressed, unless the file is
-     already compressed (a ZIP or gzip, detected from its first bytes), which is stored as-is.
-  4. Compressed bytes collect in a buffer; every 8 MB we send one S3 multipart "part".
-  5. At the end we complete the multipart upload. If anything fails, we abort it,
-     so no half-written object is ever left in the bucket.
-Memory stays around 10-20 MB no matter how big the file is.
+HEAD first and skip the file if size and last-modified match the last good run (only a 200
+is trusted, Ascension answers HEAD with a 404). Then GET in 1 MB chunks, sha256 the raw bytes,
+gzip on the fly (files that are already ZIP/gzip are stored as they are) and upload in 8 MB
+multipart parts. On any error the multipart upload is aborted. Memory use stays ~10-20 MB.
 """
 import hashlib
 import re
@@ -94,7 +88,7 @@ def head(url: str) -> tuple[int | None, int | None, str | None]:
 
 
 def sniff(first: bytes) -> str:
-    """Identify the real format from magic bytes; file extensions and content types lie."""
+    """Detect the format from the first bytes. Extensions and content types are often wrong."""
     if first.startswith(b"PK\x03\x04"):
         return "zip"
     if first.startswith(b"\x1f\x8b"):

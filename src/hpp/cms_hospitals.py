@@ -1,7 +1,7 @@
-"""Step 4: the official hospital list from CMS (Hospital General Information dataset).
+"""Hospital list from the CMS Hospital General Information dataset (xubh-q36u).
 
-This is our "ground truth" for which hospitals exist in the region. Later we reconcile it
-against what each hospital system's cms-hpt.txt says, and report hospitals we could not find.
+Used as the reference list of hospitals in the region, so coverage gets checked against
+something other than my own config.
 """
 import csv
 from pathlib import Path
