@@ -85,3 +85,23 @@ def test_no_snapshot_means_error(monkeypatch):
     res = d.discover({"id": "x", "cms_hpt_url": "https://x/cms-hpt.txt"})
     assert res.status == "error"
     assert res.files == []
+
+
+def test_ascension_filter_keeps_only_austin_locations():
+    import yaml
+
+    from hpp.config import ROOT
+
+    asc = next(s for s in yaml.safe_load((ROOT / "config/systems.yaml").read_text())["systems"]
+               if s["id"] == "ascension-seton")
+    names = [
+        "Ascension St. Vincent Seton (St. Vincent Seton Specialty Hospital, Inc.)",  # Indiana
+        "Ascension Seton Highland Lakes (Ascension Seton)",                          # Burnet County
+        "Ascension Seton Medical Center Austin (Ascension Seton)",
+        "Dell Children's Medical Center (Ascension Seton)",
+        "Ascension Seton Cedar Park Hospital",
+    ]
+    entries = [{"location-name": n, "mrf-url": f"https://h/{i}.csv"} for i, n in enumerate(names)]
+    files, kept = dedupe("ascension-seton", entries, asc["include"], asc.get("exclude"))
+    assert kept == 3
+    assert [f.locations[0] for f in files] == names[2:]
