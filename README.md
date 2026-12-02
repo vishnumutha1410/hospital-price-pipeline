@@ -1,50 +1,47 @@
 # hospital-price-pipeline
 
-US hospitals are required by law to publish their prices, including the rates they negotiate with every insurer. The files exist, but they are huge, inconsistent and close to unusable. This project turns them into one comparable price table for the Austin, TX metro.
+Hospitals in the US have to publish their prices, including the rates they negotiate with each insurer (45 CFR 180.50). The files exist, but they are big, inconsistent and hard to use. This project collects them for the Austin metro and turns them into one table that can be compared across hospitals.
 
-**Phase 1 (this commit): find every file and land it in S3.**
+## Status
+
+- Done: finding every price file and loading it into S3
+- Next: parsing the JSON/CSV files into one schema
+
+Coverage, checked against the CMS hospital list for Travis, Williamson, Hays, Bastrop and Caldwell counties (Dec 2026):
+
+- 28 of 29 hospitals have a price file (33 unique files, 13 systems)
+- Missing: Austin State Hospital. No cms-hpt.txt and no price file found anywhere.
+
+## How it works
 
 ```
-CMS hospital list (29 Austin-metro hospitals)
+CMS hospital list
         |
-        v
-each system's /cms-hpt.txt  ->  price-file URLs, deduplicated
+each system's cms-hpt.txt  ->  price file URLs (deduplicated)
         |
-        v
-stream -> sha256 + gzip on the fly -> S3 multipart upload (raw/)
+stream  ->  sha256 + gzip  ->  S3 multipart upload
         |
-        v
-manifest: one JSON line per file (size, last-modified, hash, format, status)
+manifest (one JSON line per file)
 ```
 
-Nothing is written to local disk. Memory stays around 20 MB per file, even for a 1.15 GB file.
+Files are streamed straight to S3 and never saved locally. Full runs go through GitHub Actions.
 
-## What the real sources looked like (checked 2026-12-01)
+## Things I ran into
 
-| System | What we found |
-|---|---|
-| St. David's (HCA) | 9 JSON files, 710 MB to 1.15 GB each, about 8.3 GB in total. Several ERs share their parent hospital's file. |
-| Ascension Seton | 13 Austin-area locations in a 93-location national list. Files named `.csv` are actually ZIP archives. HEAD returns 404 while GET works. |
-| Baylor Scott & White | No `cms-hpt.txt` at the site root (404). Logged as a failure each run. |
+- St. David's returns 429 to scripts asking for cms-hpt.txt (a browser works). When the live fetch fails the pipeline uses a dated copy of the file, and the run output says so.
+- Baylor Scott & White's cms-hpt.txt is a 404. Their five Austin files are linked from their pricing page, so those links are saved the same way.
+- Ascension's ".csv" files are actually ZIPs, and HEAD returns 404 while GET works. Format is detected from the first bytes, and HEAD is only trusted on a 200.
+- Ascension's and Georgetown Behavioral's lists include hospitals in other states, which slipped through a loose filter at first. There's a test for that now.
+- Price file URLs carry signatures that change, so files are deduplicated on the URL path.
 
-## Run it
+## Run
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-pytest -q                          # 12 tests, no internet or AWS needed
-hpp hospitals                      # CMS list for the region -> data/reference/
-hpp discover                       # every price file, deduplicated -> data/discovery.json
-hpp ingest --sample-mb 5 --limit 2 # small test upload to S3 (needs S3_BUCKET and AWS keys)
+pytest -q                            # 18 tests, no network or AWS needed
+hpp hospitals                        # CMS hospital list -> data/reference/
+hpp discover                         # price files -> data/discovery.json
+hpp coverage                         # CMS list vs. what was found -> data/coverage.csv
+hpp ingest --sample-mb 5 --limit 2   # small upload test (needs S3_BUCKET and AWS keys)
 ```
-
-Full runs happen in GitHub Actions (`.github/workflows/ingest.yml`) so the data never passes through a laptop.
-
-## Design decisions
-
-- **Deduplicate by URL path, not full URL.** Signed URLs change every run, so the query string can't identify a file.
-- **Trust HEAD only when it says 200.** One real server answers HEAD with a 404 page while serving the file to GET.
-- **Detect format from the first bytes.** Extensions and content types were wrong in practice.
-- **Skip unchanged files.** Same size and last-modified as the last good run means no download.
-- **Abort multipart uploads on failure.** A half-written object never appears in the bucket.
-- **Manifest keeps the last good state.** A failed run never erases the record of a good one.
