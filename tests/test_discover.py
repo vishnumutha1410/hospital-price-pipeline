@@ -46,3 +46,42 @@ def test_include_filter_drops_other_regions():
     files, kept = dedupe("ascension-seton", parse_cms_hpt(SAMPLE), "Seton|Dell")
     assert kept == 1
     assert files[0].file_name == "741109643-112413705.csv"
+
+
+def test_comment_lines_are_ignored():
+    assert len(parse_cms_hpt("# captured: 2026-12-01\n" + SAMPLE)) == 4
+
+
+def test_snapshot_used_when_live_is_blocked(monkeypatch, tmp_path):
+    import requests
+
+    from hpp import discover as d
+
+    class Blocked:
+        def get(self, *a, **k):
+            raise requests.exceptions.RetryError("too many 429 error responses")
+
+    monkeypatch.setattr(d, "session", lambda: Blocked())
+    snap = tmp_path / "snap.txt"
+    snap.write_text("# saved copy\n" + SAMPLE, encoding="utf-8")
+    system = {"id": "st-davids", "cms_hpt_url": "https://x/cms-hpt.txt", "include": "DAVID",
+              "snapshot": str(snap)}
+    res = d.discover(system)
+    assert res.status == "snapshot"
+    assert "429" in res.error
+    assert len(res.files) == 1
+
+
+def test_no_snapshot_means_error(monkeypatch):
+    import requests
+
+    from hpp import discover as d
+
+    class Blocked:
+        def get(self, *a, **k):
+            raise requests.exceptions.RetryError("too many 429 error responses")
+
+    monkeypatch.setattr(d, "session", lambda: Blocked())
+    res = d.discover({"id": "x", "cms_hpt_url": "https://x/cms-hpt.txt"})
+    assert res.status == "error"
+    assert res.files == []
