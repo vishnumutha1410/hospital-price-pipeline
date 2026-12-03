@@ -1,0 +1,74 @@
+name: curate
+
+# Raw price files in S3 -> one Parquet price table in S3, with quality checks.
+# One job per hospital system, all running at the same time.
+on:
+  workflow_dispatch:
+    inputs:
+      system:
+        description: "Only this system id (empty = all systems)"
+        required: false
+        default: ""
+      max_rows:
+        description: "Test run: stop after this many rows per file (empty = whole files)"
+        required: false
+        default: ""
+  workflow_run:
+    workflows: [ingest]
+    types: [completed]
+
+env:
+  AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+  AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+  AWS_REGION: ${{ vars.AWS_REGION }}
+  S3_BUCKET: ${{ vars.S3_BUCKET }}
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  systems:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: list
+        run: |
+          if [ -n "${{ github.event.inputs.system }}" ]; then
+            echo 'list=["${{ github.event.inputs.system }}"]' >> "$GITHUB_OUTPUT"
+          else
+            python3 -c "import yaml,json; print('list='+json.dumps([s['id'] for s in yaml.safe_load(open('config/systems.yaml'))['systems']]))" >> "$GITHUB_OUTPUT"
+          fi
+
+  curate:
+    needs: systems
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ${{ fromJson(needs.systems.outputs.list) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e .
+      - name: Parse, check and write Parquet
+        run: |
+          ARGS="--system ${{ matrix.system }}"
+          if [ -n "${{ github.event.inputs.max_rows }}" ]; then ARGS="$ARGS --max-rows ${{ github.event.inputs.max_rows }}"; fi
+          hpp curate $ARGS
+
+  report:
+    needs: curate
+    if: always() && needs.curate.result != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e .
+      - name: Quality report and duplicate files
+        run: hpp report
