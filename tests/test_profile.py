@@ -47,19 +47,22 @@ def test_gzip(monkeypatch):
     assert (p.container, p.layout) == ("gzip", "csv_tall")
 
 
-def test_zip_read_through_range_requests(monkeypatch):
+def test_zip_read_from_the_start_only(monkeypatch):
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("prices.csv", TALL * 50)
+        z.writestr("prices.csv", TALL * 5000)
     data = buf.getvalue()
-
-    class FakeRange(io.BytesIO):
-        def __init__(self, url, s=None):
-            super().__init__(data)
-
-    monkeypatch.setattr(profile, "RangeFile", FakeRange)
-    p = run(monkeypatch, data[:1000])
+    # only the first 2 KB of the zip, like a server that ignores Range requests
+    p = run(monkeypatch, data[:2048])
     assert (p.container, p.member, p.layout) == ("zip", "prices.csv", "csv_tall")
+
+
+def test_zip_stored_without_compression():
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
+        z.writestr("a.csv", "x,y\n1,2\n")
+    name, content = profile.zip_first_member(buf.getvalue())
+    assert (name, content) == ("a.csv", b"x,y\n1,2\n")
 
 
 def test_errors_are_reported_not_raised(monkeypatch):
