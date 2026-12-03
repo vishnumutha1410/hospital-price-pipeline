@@ -4,7 +4,9 @@
   hpp discover    read each system's cms-hpt.txt and list the price files
   hpp coverage    which CMS hospitals have a price file
   hpp profile     peek at each file's layout (JSON, CSV tall/wide, version)
-  hpp parse       turn price files into one price table (Parquet)
+  hpp parse       turn price files into one price table (Parquet), from the hospital's URL
+  hpp curate      same, but raw files in S3 -> curated Parquet in S3 (what the cloud runs)
+  hpp report      combine the quality reports and list duplicate files
   hpp ingest      stream the price files to S3 (--sample-mb / --limit for testing)
 """
 import argparse
@@ -137,6 +139,73 @@ def cmd_parse(args, settings, cfg) -> int:
     return 0 if not failed else 1
 
 
+def cmd_curate(args, settings, cfg) -> int:
+    import boto3
+
+    from hpp import curate
+
+    if not settings.bucket:
+        print("S3_BUCKET is not set (see .env.example).", file=sys.stderr)
+        return 2
+    s3 = boto3.client("s3", region_name=settings.region)
+    files = curate.stored_files(s3, settings.bucket, args.system)
+    print(f"curating {len(files)} stored files" + (f" for {args.system}" if args.system else ""))
+    results, failed = [], 0
+    for i, rec in enumerate(files, 1):
+        try:
+            res = curate.curate_file(s3, settings.bucket, rec, args.max_rows)
+            results.append(res)
+            print(f"[{i}/{len(files)}] {res['rows']:>12,} rows  {res['usable_share']:6.1%} usable  "
+                  f"{res['seconds']:7.1f}s  {res['parquet_mb']:7.1f} MB  {rec['file_name'][:50]}")
+        except Exception as exc:
+            failed += 1
+            results.append({"system_id": rec["system_id"], "file_name": rec["file_name"],
+                            "error": f"{type(exc).__name__}: {str(exc)[:200]}"})
+            print(f"[{i}/{len(files)}] error  {rec['file_name'][:50]}  {results[-1]['error'][:120]}")
+    for sid in sorted({r["system_id"] for r in results}):
+        curate.write_report(s3, settings.bucket, sid, [r for r in results if r["system_id"] == sid])
+    total = sum(r.get("rows", 0) for r in results)
+    print(f"\n{total:,} rows from {len(files) - failed}/{len(files)} files")
+    return 0 if not failed else 1
+
+
+def cmd_report(args, settings, cfg) -> int:
+    import boto3
+
+    from hpp import curate
+
+    s3 = boto3.client("s3", region_name=settings.region)
+    reports = curate.read_reports(s3, settings.bucket)
+    print(f"{'system':<30}{'files':>6}{'rows':>14}{'usable':>9}  top status")
+    by_system: dict[str, list[dict]] = {}
+    for r in reports:
+        by_system.setdefault(r["system_id"], []).append(r)
+    grand, grand_ok = 0, 0
+    for sid, rs in sorted(by_system.items()):
+        rows = sum(r.get("rows", 0) for r in rs)
+        status: dict[str, int] = {}
+        for r in rs:
+            for k, v in r.get("status", {}).items():
+                status[k] = status.get(k, 0) + v
+        usable = status.get("ok", 0) + status.get("derived", 0)
+        grand, grand_ok = grand + rows, grand_ok + usable
+        biggest = sorted(status.items(), key=lambda x: -x[1])[:3]
+        top = ", ".join(f"{k} {v / max(rows, 1):.0%}" for k, v in biggest)
+        errors = sum(1 for r in rs if "error" in r)
+        print(f"{sid:<30}{len(rs):>6}{rows:>14,}{usable / max(rows, 1):>9.1%}  {top}"
+              + (f"  ({errors} failed)" if errors else ""))
+    print(f"\n{grand:,} price rows, {grand_ok / max(grand, 1):.1%} usable for price comparison")
+    dups = curate.duplicate_files(s3, settings.bucket)
+    if dups:
+        print(f"\n{len(dups)} groups of files with identical content (same sha256):")
+        for g in dups:
+            print("  " + "  ==  ".join(g))
+    out = DATA / "report.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps({"files": reports, "duplicates": dups}, indent=2))
+    return 0
+
+
 def cmd_ingest(args, settings, cfg) -> int:
     import boto3
 
@@ -189,6 +258,10 @@ def main(argv=None) -> int:
     pa_.add_argument("--system")
     pa_.add_argument("--limit", type=int, help="only the first N files")
     pa_.add_argument("--max-rows", type=int, help="stop after this many rows per file (testing)")
+    cu = sub.add_parser("curate", help="raw files in S3 -> curated Parquet in S3")
+    cu.add_argument("--system")
+    cu.add_argument("--max-rows", type=int, help="stop after this many rows per file (testing)")
+    sub.add_parser("report", help="combine quality reports from S3 and list duplicate files")
     i = sub.add_parser("ingest", help="stream price files into S3")
     i.add_argument("--system")
     i.add_argument("--limit", type=int, help="only the first N files")
@@ -199,7 +272,8 @@ def main(argv=None) -> int:
     settings = load_settings()
     cfg = load_systems(settings.systems_file)
     commands = {"hospitals": cmd_hospitals, "discover": cmd_discover, "coverage": cmd_coverage,
-                "profile": cmd_profile, "parse": cmd_parse, "ingest": cmd_ingest}
+                "profile": cmd_profile, "parse": cmd_parse, "curate": cmd_curate,
+                "report": cmd_report, "ingest": cmd_ingest}
     return commands[args.cmd](
         args, settings, cfg)
 
