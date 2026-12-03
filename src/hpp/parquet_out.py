@@ -11,6 +11,7 @@ SCHEMA = pa.schema(
     [("system_id", pa.string()), ("source_file", pa.string())]
     + [(c, pa.list_(pa.string()) if c == "codes" else pa.float64() if c in NUMERIC else pa.string())
        for c in COLUMNS]
+    + [("price_status", pa.string()), ("effective_price", pa.float64()), ("issues", pa.list_(pa.string()))]
 )
 BATCH = 50_000
 

@@ -102,7 +102,7 @@ def cmd_profile(args, settings, cfg) -> int:
 
 
 def cmd_parse(args, settings, cfg) -> int:
-    from hpp import parquet_out
+    from hpp import parquet_out, quality
     from hpp.http import TIMEOUT, session
     from hpp.parse import parse_chunks
     from hpp.stream_to_s3 import slug
@@ -112,25 +112,28 @@ def cmd_parse(args, settings, cfg) -> int:
         files = files[: args.limit]
     note = f" (first {args.max_rows:,} rows each)" if args.max_rows else ""
     print(f"\nparsing {len(files)} files{note}")
-    total, failed = 0, 0
+    total, failed, report = 0, 0, {}
     for i, pf in enumerate(files, 1):
         out = DATA / "parsed" / pf.system_id / f"{slug(pf.file_name)}.parquet"
-        start = time.time()
+        start, tally = time.time(), quality.Tally()
         try:
             with session().get(pf.mrf_url, stream=True, timeout=TIMEOUT,
                                headers={"Accept-Encoding": "identity"}) as r:
                 r.raise_for_status()
-                rows = parse_chunks(r.iter_content(1024 * 1024))
+                rows = (tally.add(quality.check(row)) for row in parse_chunks(r.iter_content(1024 * 1024)))
                 n = parquet_out.write(rows, out, pf.system_id, pf.file_name, args.max_rows)
             secs = time.time() - start
             total += n
-            print(f"[{i}/{len(files)}] {n:>12,} rows  {secs:7.1f}s  {n / max(secs, 0.01):>9,.0f} rows/s  "
+            report[pf.file_name] = {"system_id": pf.system_id, "seconds": round(secs, 1), **tally.to_dict()}
+            print(f"[{i}/{len(files)}] {n:>12,} rows  {tally.usable_share():6.1%} usable  {secs:7.1f}s  "
                   f"{pf.file_name[:55]}")
         except Exception as exc:
             failed += 1
             print(f"[{i}/{len(files)}] error  {pf.file_name[:55]}  {type(exc).__name__}: {str(exc)[:120]}")
+    (DATA / "quality.json").write_text(json.dumps(report, indent=2))
     where = (DATA / "parsed").relative_to(ROOT)
-    print(f"\n{total:,} rows from {len(files) - failed}/{len(files)} files. Output in {where}")
+    print(f"\n{total:,} rows from {len(files) - failed}/{len(files)} files. Output in {where}, "
+          f"quality report in data/quality.json")
     return 0 if not failed else 1
 
 
