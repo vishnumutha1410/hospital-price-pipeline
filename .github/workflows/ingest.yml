@@ -5,13 +5,13 @@ on:
   workflow_dispatch:
     inputs:
       sample_mb:
-        description: "Only read this many MB per file (leave empty for full files)"
+        description: "Test run: only read this many MB per file (empty = full files)"
         required: false
-        default: "5"
+        default: ""
       limit:
-        description: "Only the first N files (leave empty for all)"
+        description: "Test run: only the first N files (empty = all files)"
         required: false
-        default: "2"
+        default: ""
       system:
         description: "Only this system id from config/systems.yaml (leave empty for all)"
         required: false
