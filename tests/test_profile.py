@@ -57,6 +57,14 @@ def test_zip_read_from_the_start_only(monkeypatch):
     assert (p.container, p.member, p.layout) == ("zip", "prices.csv", "csv_tall")
 
 
+def test_zip_lzma(monkeypatch):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_LZMA) as z:
+        z.writestr("prices.csv", TALL * 5000)
+    p = run(monkeypatch, buf.getvalue()[:4096])   # Ascension Seton Hays uses LZMA (method 14)
+    assert (p.container, p.layout) == ("zip", "csv_tall")
+
+
 def test_zip_stored_without_compression():
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
