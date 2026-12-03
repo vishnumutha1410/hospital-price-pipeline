@@ -4,6 +4,7 @@
   hpp discover    read each system's cms-hpt.txt and list the price files
   hpp coverage    which CMS hospitals have a price file
   hpp profile     peek at each file's layout (JSON, CSV tall/wide, version)
+  hpp parse       turn price files into one price table (Parquet)
   hpp ingest      stream the price files to S3 (--sample-mb / --limit for testing)
 """
 import argparse
@@ -100,6 +101,39 @@ def cmd_profile(args, settings, cfg) -> int:
     return 0
 
 
+def cmd_parse(args, settings, cfg) -> int:
+    from hpp import parquet_out
+    from hpp.http import TIMEOUT, session
+    from hpp.parse import parse_chunks
+    from hpp.stream_to_s3 import slug
+
+    files = [f for r in run_discovery(cfg, args.system) for f in r.files]
+    if args.limit:
+        files = files[: args.limit]
+    note = f" (first {args.max_rows:,} rows each)" if args.max_rows else ""
+    print(f"\nparsing {len(files)} files{note}")
+    total, failed = 0, 0
+    for i, pf in enumerate(files, 1):
+        out = DATA / "parsed" / pf.system_id / f"{slug(pf.file_name)}.parquet"
+        start = time.time()
+        try:
+            with session().get(pf.mrf_url, stream=True, timeout=TIMEOUT,
+                               headers={"Accept-Encoding": "identity"}) as r:
+                r.raise_for_status()
+                rows = parse_chunks(r.iter_content(1024 * 1024))
+                n = parquet_out.write(rows, out, pf.system_id, pf.file_name, args.max_rows)
+            secs = time.time() - start
+            total += n
+            print(f"[{i}/{len(files)}] {n:>12,} rows  {secs:7.1f}s  {n / max(secs, 0.01):>9,.0f} rows/s  "
+                  f"{pf.file_name[:55]}")
+        except Exception as exc:
+            failed += 1
+            print(f"[{i}/{len(files)}] error  {pf.file_name[:55]}  {type(exc).__name__}: {str(exc)[:120]}")
+    where = (DATA / "parsed").relative_to(ROOT)
+    print(f"\n{total:,} rows from {len(files) - failed}/{len(files)} files. Output in {where}")
+    return 0 if not failed else 1
+
+
 def cmd_ingest(args, settings, cfg) -> int:
     import boto3
 
@@ -148,6 +182,10 @@ def main(argv=None) -> int:
     sub.add_parser("coverage", help="match the CMS hospital list against discovered price files")
     pr = sub.add_parser("profile", help="peek at the first MB of each price file")
     pr.add_argument("--system")
+    pa_ = sub.add_parser("parse", help="turn price files into one Parquet price table")
+    pa_.add_argument("--system")
+    pa_.add_argument("--limit", type=int, help="only the first N files")
+    pa_.add_argument("--max-rows", type=int, help="stop after this many rows per file (testing)")
     i = sub.add_parser("ingest", help="stream price files into S3")
     i.add_argument("--system")
     i.add_argument("--limit", type=int, help="only the first N files")
@@ -158,7 +196,7 @@ def main(argv=None) -> int:
     settings = load_settings()
     cfg = load_systems(settings.systems_file)
     commands = {"hospitals": cmd_hospitals, "discover": cmd_discover, "coverage": cmd_coverage,
-                "profile": cmd_profile, "ingest": cmd_ingest}
+                "profile": cmd_profile, "parse": cmd_parse, "ingest": cmd_ingest}
     return commands[args.cmd](
         args, settings, cfg)
 
