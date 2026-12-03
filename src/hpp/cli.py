@@ -3,6 +3,7 @@
   hpp hospitals   CMS hospital list for the region
   hpp discover    read each system's cms-hpt.txt and list the price files
   hpp coverage    which CMS hospitals have a price file
+  hpp profile     peek at each file's layout (JSON, CSV tall/wide, version)
   hpp ingest      stream the price files to S3 (--sample-mb / --limit for testing)
 """
 import argparse
@@ -78,6 +79,27 @@ def cmd_coverage(args, settings, cfg) -> int:
     return 0 if all(r.status in ("covered", "missing") for r in rows) else 1
 
 
+def cmd_profile(args, settings, cfg) -> int:
+    from hpp import profile
+
+    files = [f for r in run_discovery(cfg, args.system) for f in r.files]
+    print(f"\n{'system':<30}{'layout':<10}{'version':<9}{'payers':>7}  file")
+    results = []
+    for pf in files:
+        p = profile.profile_file(pf)
+        results.append(p)
+        layout = p.layout or "error"
+        print(f"{p.system_id:<30}{layout:<10}{(p.version or '-')[:8]:<9}{p.payer_columns:>7}  "
+              f"{p.file_name[:55]}  {p.error or ''}")
+    out = DATA / "profile.json"
+    out.write_text(profile.dumps(results))
+    counts = {}
+    for p in results:
+        counts[p.layout or "error"] = counts.get(p.layout or "error", 0) + 1
+    print(f"\n{counts}. Details in {out.relative_to(ROOT)}")
+    return 0
+
+
 def cmd_ingest(args, settings, cfg) -> int:
     import boto3
 
@@ -124,6 +146,8 @@ def main(argv=None) -> int:
     d = sub.add_parser("discover", help="read cms-hpt.txt files and list unique price files")
     d.add_argument("--system", help="only this system id from config/systems.yaml")
     sub.add_parser("coverage", help="match the CMS hospital list against discovered price files")
+    pr = sub.add_parser("profile", help="peek at the first MB of each price file")
+    pr.add_argument("--system")
     i = sub.add_parser("ingest", help="stream price files into S3")
     i.add_argument("--system")
     i.add_argument("--limit", type=int, help="only the first N files")
@@ -134,7 +158,7 @@ def main(argv=None) -> int:
     settings = load_settings()
     cfg = load_systems(settings.systems_file)
     commands = {"hospitals": cmd_hospitals, "discover": cmd_discover, "coverage": cmd_coverage,
-                "ingest": cmd_ingest}
+                "profile": cmd_profile, "ingest": cmd_ingest}
     return commands[args.cmd](
         args, settings, cfg)
 
