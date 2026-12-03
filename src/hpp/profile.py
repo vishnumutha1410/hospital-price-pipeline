@@ -8,14 +8,14 @@ The CMS template comes in three shapes:
 
 Rows 1-2 of a CSV are hospital fields (name, version, ...). Row 3 is the real header.
 
-ZIP files keep their table of contents at the end, so for those we read just the end
-and the start of the first member using HTTP Range requests.
+ZIP files keep their table of contents at the end, but every member also starts with a small
+"local header". So we read the ZIP from the start and unpack the first member as it streams.
+Ascension's server ignores HTTP Range requests, so jumping to the end is not an option there.
 """
 import csv
-import io
 import json
 import re
-import zipfile
+import struct
 import zlib
 from dataclasses import asdict, dataclass, field
 
@@ -42,40 +42,24 @@ class Profile:
     error: str | None = None
 
 
-class RangeFile(io.RawIOBase):
-    """A read-only, seekable file over HTTP Range requests (enough for zipfile)."""
+def zip_first_member(data: bytes, limit: int = HEAD_BYTES) -> tuple[str, bytes]:
+    """Unpack the start of the first file inside a ZIP, from the first bytes of the ZIP only.
 
-    def __init__(self, url: str, s=None):
-        self.url, self.s, self.pos = url, s or session(), 0
-        r = self.s.get(url, headers={"Range": "bytes=0-0", "Accept-Encoding": "identity"}, timeout=TIMEOUT)
-        m = re.search(r"/(\d+)$", r.headers.get("Content-Range", ""))
-        if r.status_code != 206 or not m:
-            raise OSError(f"server does not support Range requests (HTTP {r.status_code})")
-        self.size = int(m.group(1))
-
-    def seekable(self):
-        return True
-
-    def readable(self):
-        return True
-
-    def tell(self):
-        return self.pos
-
-    def seek(self, offset, whence=0):
-        self.pos = {0: offset, 1: self.pos + offset, 2: self.size + offset}[whence]
-        return self.pos
-
-    def readinto(self, b):
-        if self.pos >= self.size:
-            return 0
-        end = min(self.pos + len(b), self.size) - 1
-        r = self.s.get(self.url, headers={"Range": f"bytes={self.pos}-{end}",
-                                          "Accept-Encoding": "identity"}, timeout=TIMEOUT)
-        data = r.content
-        b[: len(data)] = data
-        self.pos += len(data)
-        return len(data)
+    Local file header: signature PK\\x03\\x04, then fixed fields; compression method at
+    offset 8, name length at 26, extra-field length at 28, file name from 30.
+    """
+    if not data.startswith(b"PK\x03\x04") or len(data) < 30:
+        raise ValueError("not a zip local file header")
+    method = struct.unpack("<H", data[8:10])[0]
+    name_len, extra_len = struct.unpack("<HH", data[26:30])
+    name = data[30:30 + name_len].decode("utf-8", errors="replace")
+    body = data[30 + name_len + extra_len:]
+    if method == 0:                       # stored, no compression
+        size = struct.unpack("<I", data[18:22])[0]   # 0 when the size comes after the data
+        return name, body[: min(size or limit, limit)]
+    if method == 8:                       # deflate
+        return name, zlib.decompressobj(-15).decompress(body, limit)
+    raise ValueError(f"unsupported zip compression method {method}")
 
 
 def _head_of_stream(url: str) -> bytes:
@@ -142,11 +126,8 @@ def profile_file(pf: PriceFile) -> Profile:
         head = _head_of_stream(pf.mrf_url)
         p.container = sniff(head[:2048])
         if p.container == "zip":
-            with zipfile.ZipFile(RangeFile(pf.mrf_url)) as zf:
-                names = [n for n in zf.namelist() if not n.endswith("/")]
-                p.member = names[0] if names else None
-                with zf.open(p.member) as f:
-                    _content_profile(p, f.read(HEAD_BYTES))
+            p.member, content = zip_first_member(head)
+            _content_profile(p, content)
         elif p.container == "gzip":
             _content_profile(p, _gunzip_head(head))
         else:
