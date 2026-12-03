@@ -14,6 +14,7 @@ Ascension's server ignores HTTP Range requests, so jumping to the end is not an 
 """
 import csv
 import json
+import lzma
 import re
 import struct
 import zlib
@@ -59,6 +60,12 @@ def zip_first_member(data: bytes, limit: int = HEAD_BYTES) -> tuple[str, bytes]:
         return name, body[: min(size or limit, limit)]
     if method == 8:                       # deflate
         return name, zlib.decompressobj(-15).decompress(body, limit)
+    if method == 14:                      # LZMA: 2-byte version, 2-byte props size, props, raw stream
+        props_len = struct.unpack("<H", body[2:4])[0]
+        props = body[4:4 + props_len]
+        filt = lzma._decode_filter_properties(lzma.FILTER_LZMA1, props)
+        d = lzma.LZMADecompressor(lzma.FORMAT_RAW, filters=[filt])
+        return name, d.decompress(body[4 + props_len:], limit)
     raise ValueError(f"unsupported zip compression method {method}")
 
 
