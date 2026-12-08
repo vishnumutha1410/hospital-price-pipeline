@@ -1,0 +1,12 @@
+version: 2
+
+sources:
+  - name: raw
+    database: hpp
+    schema: raw
+    description: Loaded as is from S3 with COPY INTO (see snowflake/setup.sql).
+    tables:
+      - name: prices
+        description: One row per price from a hospital price file, already parsed and quality checked.
+      - name: payer_map
+        description: Clean payer name and type for every payer/plan pair (rules, Claude, manual review).

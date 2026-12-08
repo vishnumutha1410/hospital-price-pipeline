@@ -1,0 +1,26 @@
+-- One row per price. Names cleaned up, the date parsed, and a key to find the payer.
+select
+    system_id,
+    source_file,
+    hospital_name,
+    try_to_date(last_updated_on)                as last_updated_on,
+    description,
+    upper(setting)                              as setting,
+    code,
+    upper(code_type)                            as code_type,
+    modifiers,
+    gross_charge,
+    discounted_cash,
+    min_charge,
+    max_charge,
+    payer_name,
+    plan_name,
+    negotiated_dollar,
+    negotiated_percentage,
+    negotiated_algorithm,
+    methodology,
+    median_amount,
+    price_status,
+    effective_price,
+    case when payer_name is not null then {{ payer_key('payer_name', 'plan_name') }} end as payer_key
+from {{ source('raw', 'prices') }}

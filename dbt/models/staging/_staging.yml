@@ -1,0 +1,29 @@
+version: 2
+
+models:
+  - name: stg_prices
+    columns:
+      - name: system_id
+        tests: [not_null]
+      - name: price_status
+        tests:
+          - accepted_values:
+              arguments:
+                values: [ok, derived, percent_only, algorithm_only, no_price, invalid]
+  - name: stg_payer_map
+    columns:
+      - name: payer_key
+        tests: [unique, not_null]
+      - name: payer_clean
+        tests: [not_null]
+      - name: payer_type
+        tests:
+          - accepted_values:
+              arguments:
+                values: [commercial, medicare, medicare_advantage, medicaid, medicaid_managed, chip,
+                         marketplace, va_tricare, rental_network, employer_plan, other, unknown]
+      - name: label_source
+        tests:
+          - accepted_values:
+              arguments:
+                values: [rule, llm, manual]
