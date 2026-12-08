@@ -273,8 +273,13 @@ def cmd_payers(args, settings, cfg) -> int:
             continue
         test = payers.read_csv(path)
         labels = payers.llm_label([(t["payer_name"], t["plan_name"]) for t in test], client, model)
+        # what the pipeline would answer: a rule when one fits, else the same LLM answer
+        piped = [payers.rule_label(t["payer_name"], t["plan_name"]) or lab
+                 for t, lab in zip(test, labels, strict=True)]
+        p = payers.evaluate(test, piped)
+        print(f"\n{name}  pipeline (rules + LLM): {p['type_match']}/{p['total']}")
         r = payers.evaluate(test, labels)
-        print(f"\n{name}  ({model})")
+        print(f"{name}  LLM only ({model})")
         print(f"  type matches     {r['type_match']}/{r['total']}  ({r['type_match'] / r['total']:.0%})")
         if r["sure_total"]:
             print(f"  on 'sure' rows   {r['sure_match']}/{r['sure_total']}")

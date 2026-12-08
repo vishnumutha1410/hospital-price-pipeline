@@ -93,8 +93,8 @@ BRANDS = [  # (pattern on payer_name, clean brand)
     (r"\bmedicare\b", "Medicare"),
     (r"\bmedicaid\b", "Texas Medicaid"),
 ]
-RENTAL = r"\bmultiplan\b|\bbeech street\b|\bhealthsmart\b|\bfirst health\b|\bprovider select\b|" \
-         r"\bhealthcare highways\b|\bphcs\b|\bhealth management network\b"
+RENTAL = (r"\bmultiplan\b|\bbeech street\b|\bhealthsmart\b|(?<!community )\bfirst health\b|"
+          r"\bprovider select\b|\bhealthcare highways\b|\bphcs\b|\bhealth management network\b")
 TYPE_RULES = [  # (pattern on "payer | plan", type), first match wins
     (r"\bchip\b", "chip"),
     (r"\bstar\b|\bstar ?kids\b|\bstar ?\+? ?plus\b", "medicaid_managed"),
@@ -111,7 +111,7 @@ def rule_label(payer_name: str, plan_name: str) -> dict | None:
     p, plan = key(payer_name, plan_name)
     both = f"{p} | {plan}"
     brand = next((b for pat, b in BRANDS if re.search(pat, p)), None)
-    if re.search(RENTAL, p):
+    if re.search(RENTAL, p) and brand in (None, "MultiPlan"):   # a known insurer is never a network
         return {"payer": brand or (payer_name or "").strip(), "type": "rental_network", "confident": True}
     kind = next((t for pat, t in TYPE_RULES if re.search(pat, both)), None)
     if kind is None and brand == "Medicare":
@@ -131,7 +131,7 @@ def llm_label(pairs: list[tuple[str, str]], client, model: str = DEFAULT_MODEL) 
     """One call for a batch of pairs. Tool use forces the answer into the schema above."""
     lines = "\n".join(f"{i}. {a} | {b}" for i, (a, b) in enumerate(pairs, 1))
     resp = client.messages.create(
-        model=model, max_tokens=8000, system=PROMPT, tools=[TOOL],
+        model=model, max_tokens=8000, temperature=0, system=PROMPT, tools=[TOOL],
         tool_choice={"type": "tool", "name": "record_labels"},
         messages=[{"role": "user", "content": lines}])
     block = next(b for b in resp.content if getattr(b, "type", "") == "tool_use")
