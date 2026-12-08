@@ -22,6 +22,8 @@ def test_rules_handle_the_obvious_names():
     assert rule("Triwest", "VA MM") == ("TriWest Healthcare Alliance", "va_tricare")
     assert rule("Beech Street", "PPO") == ("MultiPlan", "rental_network")
     assert rule("Healthsmart", "Preferred")[1] == "rental_network"
+    assert rule("Coventry", "First Health") is None                # not sure who pays, LLM decides
+    assert rule("Community First Health Plan", "HMO") == ("Community First Health Plans", "commercial")
     assert rule("Allwell", "Superior Medicare Advantage") == ("Wellcare by Allwell", "medicare_advantage")
     assert rule("Medicare", "Traditional") == ("Medicare", "medicare")
 
