@@ -1,0 +1,16 @@
+payer_name,plan_name,payer,type,sure
+Superior,Star Kids KM,Superior HealthPlan,medicaid_managed,yes
+Superior,Chip KM,Superior HealthPlan,chip,yes
+Blue Cross Blue Shield Of Texas,Traditional,Blue Cross Blue Shield of Texas,commercial,yes
+Blue Cross Blue Shield Of Texas,Blue Advantage HMO,Blue Cross Blue Shield of Texas,commercial,no
+Community First,Star Kids KM,Community First Health Plans,medicaid_managed,yes
+Community First Health Plan,HMO,Community First Health Plans,commercial,no
+Five Point Credit Union,PPO,Five Point Credit Union,employer_plan,no
+Beech Street,PPO,MultiPlan,rental_network,yes
+Triwest,VA MM,TriWest Healthcare Alliance,va_tricare,yes
+Naphcare Inc.,RRMB,NaphCare,other,no
+Christus Health,Med Adv MM,CHRISTUS Health Plan,medicare_advantage,yes
+Christus Health,HIX,CHRISTUS Health Plan,marketplace,yes
+Aetna,New Business,Aetna,commercial,no
+Allwell,Superior Medicare Advantage,Wellcare by Allwell,medicare_advantage,yes
+United Healthcare,All Payer,UnitedHealthcare,unknown,no
