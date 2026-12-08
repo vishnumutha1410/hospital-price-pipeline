@@ -90,3 +90,23 @@ def test_evaluate_counts_sure_rows_and_confidence():
 def test_test_set_file_is_valid():
     rows = payers.read_csv(payers.Path(__file__).parent.parent / "config" / "payer_test_set.csv")
     assert len(rows) == 15 and all(r["type"] in payers.TYPES for r in rows)
+
+
+def test_extract_names_reads_parquet_from_s3():
+    import boto3
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    from moto import mock_aws
+
+    with mock_aws():
+        s3 = boto3.client("s3", region_name="us-east-2")
+        s3.create_bucket(Bucket="test-bucket", CreateBucketConfiguration={"LocationConstraint": "us-east-2"})
+        t = pa.table({"payer_name": ["Aetna", "Aetna", "Cigna", None], "plan_name": ["PPO", "PPO", None, "x"],
+                      "gross_charge": [1.0, 2.0, 3.0, 4.0]})
+        buf = pa.BufferOutputStream()
+        pq.write_table(t, buf, row_group_size=2)
+        key = "curated/prices/system=a/f.parquet"
+        s3.put_object(Bucket="test-bucket", Key=key, Body=buf.getvalue().to_pybytes())
+        names = payers.extract_names(s3, "test-bucket")
+    assert names == [{"payer_name": "Aetna", "plan_name": "PPO", "rows": 2},
+                     {"payer_name": "Cigna", "plan_name": "", "rows": 1}]
