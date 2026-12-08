@@ -1,0 +1,52 @@
+name: payers
+
+# Clean up payer names. eval = score the prompt on the hand-labeled test set (cheap, no AWS).
+# extract = distinct payer/plan names from the price table. map = rules + LLM, saved to S3.
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: "eval, extract, map, or extract-map"
+        required: true
+        default: "eval"
+      llm_limit:
+        description: "Most names sent to the LLM in one run"
+        required: false
+        default: "2000"
+
+env:
+  AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+  AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+  AWS_REGION: ${{ vars.AWS_REGION }}
+  S3_BUCKET: ${{ vars.S3_BUCKET }}
+  ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  payers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e .
+      - name: Run
+        run: |
+          case "${{ github.event.inputs.step }}" in
+            eval)        hpp payers eval ;;
+            extract)     hpp payers extract ;;
+            map)         hpp payers map --llm-limit ${{ github.event.inputs.llm_limit }} ;;
+            extract-map) hpp payers extract && hpp payers map --llm-limit ${{ github.event.inputs.llm_limit }} ;;
+            *) echo "unknown step"; exit 1 ;;
+          esac
+      - name: Keep the map file
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: payer-map
+          path: |
+            config/payer_map.csv
+            data/payer_names.csv
+          if-no-files-found: ignore
