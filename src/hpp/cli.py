@@ -220,7 +220,7 @@ def cmd_payers(args, settings, cfg) -> int:
 
         import boto3
         s3 = boto3.client("s3", region_name=settings.region)
-        names = payers.extract_names(s3, settings.bucket, settings.region)
+        names = payers.extract_names(s3, settings.bucket)
         names_csv.parent.mkdir(parents=True, exist_ok=True)
         with names_csv.open("w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=["payer_name", "plan_name", "rows"])

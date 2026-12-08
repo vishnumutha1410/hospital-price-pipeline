@@ -9,6 +9,7 @@ So a name goes to the model once. The map is a normal CSV in the repo, so it can
 read, reviewed and fixed by hand like any other code.
 """
 import csv
+import io
 import json
 import os
 import re
@@ -203,18 +204,52 @@ def label_all(names: list[dict], m: dict, client=None, model=DEFAULT_MODEL,
 
 # ---------- extract: distinct names from the curated table ----------
 
-def extract_names(s3, bucket: str, region: str) -> list[dict]:
+class S3File(io.RawIOBase):
+    """A seekable file over one S3 object, so pyarrow can read only the bytes it needs
+    (the footer and the two name columns) with range requests through boto3."""
+
+    def __init__(self, s3, bucket: str, key: str):
+        self.s3, self.bucket, self.key, self.pos = s3, bucket, key, 0
+        self.size = s3.head_object(Bucket=bucket, Key=key)["ContentLength"]
+
+    def readable(self):
+        return True
+
+    def seekable(self):
+        return True
+
+    def tell(self):
+        return self.pos
+
+    def seek(self, offset, whence=io.SEEK_SET):
+        base = {io.SEEK_SET: 0, io.SEEK_CUR: self.pos, io.SEEK_END: self.size}[whence]
+        self.pos = max(0, base + offset)
+        return self.pos
+
+    def readinto(self, buf):
+        if self.pos >= self.size or len(buf) == 0:
+            return 0
+        end = min(self.pos + len(buf), self.size) - 1
+        body = self.s3.get_object(Bucket=self.bucket, Key=self.key,
+                                  Range=f"bytes={self.pos}-{end}")["Body"].read()
+        buf[:len(body)] = body
+        self.pos += len(body)
+        return len(body)
+
+
+def extract_names(s3, bucket: str) -> list[dict]:
     """Distinct (payer_name, plan_name) with row counts, reading only those two columns."""
-    import pyarrow.fs as pafs
+    import pyarrow as pa
     import pyarrow.parquet as pq
-    fs = pafs.S3FileSystem(region=region)
     counts: Counter = Counter()
     pages = s3.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix="curated/prices/")
     keys = [o["Key"] for p in pages for o in p.get("Contents", []) if o["Key"].endswith(".parquet")]
     for i, k in enumerate(keys, 1):
-        pf = pq.ParquetFile(fs.open_input_file(f"{bucket}/{k}"))
+        f = io.BufferedReader(S3File(s3, bucket, k), buffer_size=8 * 1024 * 1024)
+        pf = pq.ParquetFile(f)
         for b in pf.iter_batches(columns=["payer_name", "plan_name"], batch_size=1_000_000):
-            g = b.to_table().group_by(["payer_name", "plan_name"]).aggregate([([], "count_all")])
+            t = pa.Table.from_batches([b])
+            g = t.group_by(["payer_name", "plan_name"]).aggregate([([], "count_all")])
             for r in g.to_pylist():
                 if r["payer_name"]:
                     counts[(r["payer_name"], r["plan_name"] or "")] += r["count_all"]
