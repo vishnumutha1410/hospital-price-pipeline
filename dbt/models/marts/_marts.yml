@@ -1,0 +1,15 @@
+version: 2
+
+models:
+  - name: fct_prices
+    description: Every price row with its clean payer name and payer type.
+    columns:
+      - name: payer_type
+        tests: [not_null]
+  - name: mart_price_compare
+    description: Min, median and max price per procedure, hospital and payer.
+    columns:
+      - name: code
+        tests: [not_null]
+      - name: median_price
+        tests: [not_null]
