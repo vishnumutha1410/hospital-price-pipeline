@@ -13,6 +13,10 @@ on:
         description: "Most names sent to the LLM in one run"
         required: false
         default: "2000"
+      fresh:
+        description: "map: relabel everything except manual rows (yes/no)"
+        required: false
+        default: "no"
 
 env:
   AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
@@ -34,11 +38,13 @@ jobs:
       - run: pip install -e .
       - name: Run
         run: |
+          FRESH=""
+          if [ "${{ github.event.inputs.fresh }}" = "yes" ]; then FRESH="--fresh"; fi
           case "${{ github.event.inputs.step }}" in
             eval)        hpp payers eval ;;
             extract)     hpp payers extract ;;
-            map)         hpp payers map --llm-limit ${{ github.event.inputs.llm_limit }} ;;
-            extract-map) hpp payers extract && hpp payers map --llm-limit ${{ github.event.inputs.llm_limit }} ;;
+            map)         hpp payers map --llm-limit ${{ github.event.inputs.llm_limit }} $FRESH ;;
+            extract-map) hpp payers extract && hpp payers map --llm-limit ${{ github.event.inputs.llm_limit }} $FRESH ;;
             *) echo "unknown step"; exit 1 ;;
           esac
       - name: Keep the map file
@@ -48,5 +54,6 @@ jobs:
           name: payer-map
           path: |
             config/payer_map.csv
+            config/payer_brands.csv
             data/payer_names.csv
           if-no-files-found: ignore
