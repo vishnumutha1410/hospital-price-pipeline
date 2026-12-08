@@ -272,22 +272,22 @@ def cmd_payers(args, settings, cfg) -> int:
         if not path.exists():
             continue
         test = payers.read_csv(path)
-        labels = payers.llm_label([(t["payer_name"], t["plan_name"]) for t in test], client, model)
-        # what the pipeline would answer: a rule when one fits, else the same LLM answer
-        piped = [payers.rule_label(t["payer_name"], t["plan_name"]) or lab
-                 for t, lab in zip(test, labels, strict=True)]
-        p = payers.evaluate(test, piped)
-        print(f"\n{name}  pipeline (rules + LLM): {p['type_match']}/{p['total']}")
-        r = payers.evaluate(test, labels)
-        print(f"{name}  LLM only ({model})")
-        print(f"  type matches     {r['type_match']}/{r['total']}  ({r['type_match'] / r['total']:.0%})")
-        if r["sure_total"]:
-            print(f"  on 'sure' rows   {r['sure_match']}/{r['sure_total']}")
-        if r["confident_total"]:
-            print(f"  right when confident  {r['confident_right']}/{r['confident_total']}")
-        for x in r["misses"]:
-            print(f"  miss: {x['payer_name']} | {x['plan_name']}  expected {x['expected']}, "
-                  f"got {x['got']} (confident={x['confident']})")
+        pairs = [(t["payer_name"], t["plan_name"]) for t in test]
+        runs = [payers.llm_label(pairs, client, model) for _ in range(args.runs)]
+        print(f"\n{name}  ({model}, {args.runs} runs)")
+        for i, labels in enumerate(runs, 1):
+            # the pipeline answer: a rule when one fits, else this run's LLM answer
+            piped = [payers.rule_label(a, b) or lab for (a, b), lab in zip(pairs, labels, strict=True)]
+            r, p = payers.evaluate(test, labels), payers.evaluate(test, piped)
+            print(f"  run {i}: LLM only {r['type_match']}/{r['total']}, "
+                  f"'sure' rows {r['sure_match']}/{r['sure_total']}, "
+                  f"right when confident {r['confident_right']}/{r['confident_total']}  |  "
+                  f"pipeline {p['type_match']}/{p['total']}")
+        for j, (a, b) in enumerate(pairs):
+            answers = [run[j]["type"] for run in runs]
+            flag = "  CHANGES BETWEEN RUNS" if len(set(answers)) > 1 else ""
+            if flag or answers[0] != test[j]["type"]:
+                print(f"  {a} | {b}: expected {test[j]['type']}, got {answers}{flag}")
     return 0
 
 
@@ -346,6 +346,7 @@ def main(argv=None) -> int:
     py = sub.add_parser("payers", help="clean payer names: extract, map, eval")
     py.add_argument("step", choices=["extract", "map", "eval"])
     py.add_argument("--llm-limit", type=int, default=2000, help="most names sent to the LLM in one run")
+    py.add_argument("--runs", type=int, default=3, help="eval: times to ask, to see if answers change")
     cu = sub.add_parser("curate", help="raw files in S3 -> curated Parquet in S3")
     cu.add_argument("--system")
     cu.add_argument("--max-rows", type=int, help="stop after this many rows per file (testing)")

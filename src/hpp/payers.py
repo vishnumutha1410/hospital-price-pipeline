@@ -131,7 +131,7 @@ def llm_label(pairs: list[tuple[str, str]], client, model: str = DEFAULT_MODEL) 
     """One call for a batch of pairs. Tool use forces the answer into the schema above."""
     lines = "\n".join(f"{i}. {a} | {b}" for i, (a, b) in enumerate(pairs, 1))
     resp = client.messages.create(
-        model=model, max_tokens=8000, temperature=0, system=PROMPT, tools=[TOOL],
+        model=model, max_tokens=8000, system=PROMPT, tools=[TOOL],
         tool_choice={"type": "tool", "name": "record_labels"},
         messages=[{"role": "user", "content": lines}])
     block = next(b for b in resp.content if getattr(b, "type", "") == "tool_use")
