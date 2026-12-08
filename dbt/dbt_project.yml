@@ -1,0 +1,16 @@
+name: hpp
+version: "1.0.0"
+profile: hpp
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+
+models:
+  hpp:
+    staging:
+      +schema: staging
+      +materialized: view
+    marts:
+      +schema: marts
+      +materialized: table

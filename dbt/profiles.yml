@@ -1,0 +1,14 @@
+# Credentials come from environment variables (GitHub secrets), never from this file.
+hpp:
+  target: prod
+  outputs:
+    prod:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      private_key: "{{ env_var('SNOWFLAKE_PRIVATE_KEY') }}"
+      role: hpp_role
+      warehouse: hpp_wh
+      database: hpp
+      schema: staging
+      threads: 4
