@@ -8,9 +8,11 @@
   hpp curate      same, but raw files in S3 -> curated Parquet in S3 (what the cloud runs)
   hpp report      combine the quality reports and list duplicate files
   hpp ingest      stream the price files to S3 (--sample-mb / --limit for testing)
+  hpp payers      clean payer names: extract, map (rules + LLM), eval
 """
 import argparse
 import json
+import os
 import sys
 import time
 from datetime import datetime, timezone
@@ -206,6 +208,84 @@ def cmd_report(args, settings, cfg) -> int:
     return 0
 
 
+def cmd_payers(args, settings, cfg) -> int:
+    from hpp import payers
+
+    names_csv = DATA / "payer_names.csv"
+    map_csv = ROOT / "config" / "payer_map.csv"
+    model = os.environ.get("PAYER_MODEL", payers.DEFAULT_MODEL)
+
+    if args.step == "extract":
+        import csv
+
+        import boto3
+        s3 = boto3.client("s3", region_name=settings.region)
+        names = payers.extract_names(s3, settings.bucket, settings.region)
+        names_csv.parent.mkdir(parents=True, exist_ok=True)
+        with names_csv.open("w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=["payer_name", "plan_name", "rows"])
+            w.writeheader()
+            w.writerows(names)
+        s3.upload_file(str(names_csv), settings.bucket, "reference/payers/names.csv")
+        print(f"{len(names):,} distinct payer/plan pairs, wrote {names_csv.relative_to(ROOT)}")
+        return 0
+
+    if args.step == "map":
+        if settings.bucket:                          # a fresh cloud runner: fetch what earlier runs left
+            import boto3
+            s3 = boto3.client("s3", region_name=settings.region)
+            for local, remote in [(names_csv, "reference/payers/names.csv"),
+                                  (map_csv, "reference/payers/payer_map.csv")]:
+                if not local.exists():
+                    local.parent.mkdir(parents=True, exist_ok=True)
+                    try:
+                        s3.download_file(settings.bucket, remote, str(local))
+                        print(f"fetched {remote}")
+                    except Exception:
+                        pass
+        names = payers.read_csv(names_csv)
+        m = payers.load_map(map_csv)
+        stats = payers.label_all(names, m, payers.make_client(), model, args.llm_limit)
+        payers.save_map(m, map_csv)
+        rows = sum(int(n["rows"]) for n in names)
+        covered = sum(int(n["rows"]) for n in names if payers.key(n["payer_name"], n["plan_name"]) in m)
+        print(f"\n{dict(stats)}")
+        print(f"map has {len(m):,} pairs, covering {covered / max(rows, 1):.1%} of price rows")
+        by_type: dict[str, int] = {}
+        for r in m.values():
+            by_type[r["type"]] = by_type.get(r["type"], 0) + int(r.get("rows") or 0)
+        for t, n in sorted(by_type.items(), key=lambda x: -x[1]):
+            print(f"  {t:<20}{n:>15,}")
+        if settings.bucket:
+            import boto3
+            boto3.client("s3", region_name=settings.region).upload_file(
+                str(map_csv), settings.bucket, "reference/payers/payer_map.csv")
+        return 0
+
+    # eval: send the hand-labeled test set to the model and score it
+    client = payers.make_client()
+    if client is None:
+        print("ANTHROPIC_API_KEY is not set", file=sys.stderr)
+        return 2
+    for name in ["payer_test_set.csv", "payer_holdout_set.csv"]:
+        path = ROOT / "config" / name
+        if not path.exists():
+            continue
+        test = payers.read_csv(path)
+        labels = payers.llm_label([(t["payer_name"], t["plan_name"]) for t in test], client, model)
+        r = payers.evaluate(test, labels)
+        print(f"\n{name}  ({model})")
+        print(f"  type matches     {r['type_match']}/{r['total']}  ({r['type_match'] / r['total']:.0%})")
+        if r["sure_total"]:
+            print(f"  on 'sure' rows   {r['sure_match']}/{r['sure_total']}")
+        if r["confident_total"]:
+            print(f"  right when confident  {r['confident_right']}/{r['confident_total']}")
+        for x in r["misses"]:
+            print(f"  miss: {x['payer_name']} | {x['plan_name']}  expected {x['expected']}, "
+                  f"got {x['got']} (confident={x['confident']})")
+    return 0
+
+
 def cmd_ingest(args, settings, cfg) -> int:
     import boto3
 
@@ -258,6 +338,9 @@ def main(argv=None) -> int:
     pa_.add_argument("--system")
     pa_.add_argument("--limit", type=int, help="only the first N files")
     pa_.add_argument("--max-rows", type=int, help="stop after this many rows per file (testing)")
+    py = sub.add_parser("payers", help="clean payer names: extract, map, eval")
+    py.add_argument("step", choices=["extract", "map", "eval"])
+    py.add_argument("--llm-limit", type=int, default=2000, help="most names sent to the LLM in one run")
     cu = sub.add_parser("curate", help="raw files in S3 -> curated Parquet in S3")
     cu.add_argument("--system")
     cu.add_argument("--max-rows", type=int, help="stop after this many rows per file (testing)")
@@ -273,7 +356,7 @@ def main(argv=None) -> int:
     cfg = load_systems(settings.systems_file)
     commands = {"hospitals": cmd_hospitals, "discover": cmd_discover, "coverage": cmd_coverage,
                 "profile": cmd_profile, "parse": cmd_parse, "curate": cmd_curate,
-                "report": cmd_report, "ingest": cmd_ingest}
+                "report": cmd_report, "payers": cmd_payers, "ingest": cmd_ingest}
     return commands[args.cmd](
         args, settings, cfg)
 
