@@ -5,3 +5,8 @@ __pycache__/
 .ruff_cache/
 .env
 data/
+dbt/target/
+dbt/logs/
+*.p8
+*.pem
+dbt/.user.yml
