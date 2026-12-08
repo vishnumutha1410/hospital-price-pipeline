@@ -146,3 +146,28 @@ def test_holdout_and_overrides_files_are_valid():
     over = payers.read_csv(root / "payer_overrides.csv")
     assert len(hold) == 40 and all(r["type"] in payers.TYPES for r in hold + over)
     assert all(r["sure"] in ("yes", "no") for r in hold)
+
+
+def test_falls_back_when_a_model_refuses_a_forced_tool():
+    class Picky(FakeClient):
+        def create(self, **kw):
+            if kw["tool_choice"]["type"] == "tool":
+                raise RuntimeError("400 tool_choice: type tool is not supported for this model")
+            assert "Answer only by calling the record_labels tool" in kw["system"]
+            return super().create(**{**kw, "tool_choice": {"name": "record_labels"}})
+
+    chip = {"payer": "x", "type": "chip", "confident": True}
+    client = Picky(lambda n: [{"n": i, **chip} for i in range(1, n + 1)])
+    got = payers.llm_label([("a", "b"), ("c", "d")], client, model="picky-model")
+    got_again = payers.llm_label([("a", "b")], client, model="picky-model")      # remembers, no forced try
+    assert [g["type"] for g in got + got_again] == ["chip", "chip", "chip"]
+    assert client.calls == ["record_labels", "record_labels"]
+
+
+def test_missing_tool_answer_becomes_unknown():
+    class Chatty(FakeClient):
+        def create(self, **kw):
+            return SimpleNamespace(content=[SimpleNamespace(type="text", text="I think it is commercial")])
+
+    got = payers.llm_label([("a", "b")], Chatty(None), model="chatty")
+    assert got == [{"payer": "a", "type": "unknown", "confident": False}]
