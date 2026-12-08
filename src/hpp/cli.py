@@ -231,35 +231,46 @@ def cmd_payers(args, settings, cfg) -> int:
         return 0
 
     if args.step == "map":
+        brands_csv = ROOT / "config" / "payer_brands.csv"
+        remote = {names_csv: "reference/payers/names.csv", map_csv: "reference/payers/payer_map.csv",
+                  brands_csv: "reference/payers/payer_brands.csv"}
+        s3 = None
         if settings.bucket:                          # a fresh cloud runner: fetch what earlier runs left
             import boto3
             s3 = boto3.client("s3", region_name=settings.region)
-            for local, remote in [(names_csv, "reference/payers/names.csv"),
-                                  (map_csv, "reference/payers/payer_map.csv")]:
+            for local, key in remote.items():
                 if not local.exists():
                     local.parent.mkdir(parents=True, exist_ok=True)
                     try:
-                        s3.download_file(settings.bucket, remote, str(local))
-                        print(f"fetched {remote}")
+                        s3.download_file(settings.bucket, key, str(local))
+                        print(f"fetched {key}")
                     except Exception:
                         pass
         names = payers.read_csv(names_csv)
-        m = payers.load_map(map_csv)
-        stats = payers.label_all(names, m, payers.make_client(), model, args.llm_limit)
+        m, brands = payers.load_map(map_csv), payers.load_brands(brands_csv)
+        if args.fresh:                               # start over, but never lose manual fixes
+            m = {k: v for k, v in m.items() if v.get("source") == "manual"}
+            brands = {k: v for k, v in brands.items() if v.get("source") == "manual"}
+        overrides_csv = ROOT / "config" / "payer_overrides.csv"
+        overrides = payers.read_csv(overrides_csv) if overrides_csv.exists() else []
+        stats = payers.label_all(names, m, payers.make_client(), model, args.llm_limit,
+                                 brands=brands, overrides=overrides)
         payers.save_map(m, map_csv)
+        payers.save_brands(brands, brands_csv)
         rows = sum(int(n["rows"]) for n in names)
         covered = sum(int(n["rows"]) for n in names if payers.key(n["payer_name"], n["plan_name"]) in m)
         print(f"\n{dict(stats)}")
         print(f"map has {len(m):,} pairs, covering {covered / max(rows, 1):.1%} of price rows")
+        print(f"{len({r['payer'] for r in m.values()}):,} distinct clean payers, "
+              f"{len(payers.inconsistent_names(m))} payer names with more than one clean name")
         by_type: dict[str, int] = {}
         for r in m.values():
             by_type[r["type"]] = by_type.get(r["type"], 0) + int(r.get("rows") or 0)
         for t, n in sorted(by_type.items(), key=lambda x: -x[1]):
             print(f"  {t:<20}{n:>15,}")
-        if settings.bucket:
-            import boto3
-            boto3.client("s3", region_name=settings.region).upload_file(
-                str(map_csv), settings.bucket, "reference/payers/payer_map.csv")
+        if s3:
+            s3.upload_file(str(map_csv), settings.bucket, remote[map_csv])
+            s3.upload_file(str(brands_csv), settings.bucket, remote[brands_csv])
         return 0
 
     # eval: send the hand-labeled test set to the model and score it
@@ -273,7 +284,12 @@ def cmd_payers(args, settings, cfg) -> int:
             continue
         test = payers.read_csv(path)
         pairs = [(t["payer_name"], t["plan_name"]) for t in test]
-        runs = [payers.llm_label(pairs, client, model) for _ in range(args.runs)]
+        runs = []
+        for _ in range(args.runs):                   # same two steps as the pipeline: names, then types
+            first = {a: b for a, b in reversed(pairs)}
+            got = payers.llm_brand(list(first.items()), client, model)
+            company = {a: g["payer"] for a, g in zip(first, got, strict=True)}
+            runs.append(payers.llm_label(pairs, client, model, [company[a] for a, _ in pairs]))
         print(f"\n{name}  ({model}, {args.runs} runs)")
         for i, labels in enumerate(runs, 1):
             # the pipeline answer: a rule when one fits, else this run's LLM answer
@@ -346,6 +362,7 @@ def main(argv=None) -> int:
     py = sub.add_parser("payers", help="clean payer names: extract, map, eval")
     py.add_argument("step", choices=["extract", "map", "eval"])
     py.add_argument("--llm-limit", type=int, default=2000, help="most names sent to the LLM in one run")
+    py.add_argument("--fresh", action="store_true", help="map: relabel everything except manual rows")
     py.add_argument("--runs", type=int, default=3, help="eval: times to ask, to see if answers change")
     cu = sub.add_parser("curate", help="raw files in S3 -> curated Parquet in S3")
     cu.add_argument("--system")

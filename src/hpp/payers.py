@@ -21,10 +21,11 @@ TYPES = ["commercial", "medicare", "medicare_advantage", "medicaid", "medicaid_m
 MAP_COLUMNS = ["payer_name", "plan_name", "payer", "type", "confident", "source", "rows"]
 DEFAULT_MODEL = "claude-haiku-5-5"
 
-PROMPT = """You clean up US health insurance payer names from Texas hospital price files.
+PROMPT = """You label US health insurance payers from Texas hospital price files.
 
-For each numbered line (payer_name | plan_name), return:
-- payer: the clean brand name people see on their insurance card
+Each numbered line is: payer_name | plan_name | company: the payer's clean name.
+For each line, return:
+- payer: copy the company given on the line
 - type: one of commercial, medicare, medicare_advantage, medicaid, medicaid_managed,
   chip, marketplace, va_tricare, rental_network, employer_plan, other, unknown
 - confident: true or false
@@ -32,19 +33,36 @@ For each numbered line (payer_name | plan_name), return:
 Rules for type:
 - Medicare itself (traditional, Part A/B) = medicare. Texas Medicaid itself = medicaid.
 - STAR, STAR Kids, STAR+PLUS = medicaid_managed. CHIP = chip.
-- MM, Med Adv, Medicare Advantage = medicare_advantage. HIX = marketplace.
+- MM, Med Adv, Medicare Advantage = medicare_advantage. HIX, exchange, ACA = marketplace.
 - PPO, HMO, POS, EPO or Traditional from a normal insurer = commercial,
   unless the name also says Medicare, Medicaid, STAR or CHIP.
-- Networks that other plans rent (Beech Street, MultiPlan, HealthSmart,
-  First Health, Provider Select, Healthcare Highways) = rental_network.
-- A company that is not an insurer (a bank, a credit union, a school district)
+- rental_network is only for companies whose business is renting a provider network to
+  other plans (MultiPlan, HealthSmart, First Health). A word like Network or Team in an
+  insurer's name or plan name does not make it a rental network.
+- A company that is not an insurer (a store, a bank, a credit union, a school district)
   paying for its own employees = employer_plan.
+- Workers' comp, county indigent programs, state programs, prisons, other hospitals,
+  labs, and billing categories that are not coverage (provider liable, charity) = other.
 - Use unknown only when there is truly no hint. Set confident false when unsure.
 
-Rules for payer:
-- Use the brand name, not the parent company: UnitedHealthcare, not UnitedHealth Group.
-- Fix spelling and case: BCBS TX = Blue Cross Blue Shield of Texas.
-- Beech Street = MultiPlan. Allwell = Wellcare by Allwell.
+Return one label for every line number."""
+
+BRAND_PROMPT = """You clean up payer names from Texas hospital price files.
+
+For each numbered payer name, return:
+- payer: the clean name people would recognize: the insurance brand on the card
+  (UnitedHealthcare, not UnitedHealth Group), or the clean name of the organization
+  if it is not an insurer (a network, an employer, a county or state program, a hospital)
+- confident: true or false
+
+Rules:
+- The same company always gets the same spelling. If the company is already in
+  KNOWN NAMES, reuse that name exactly. Product lines of one company get the company
+  name: DELL STAR and DELL CHIP are both the same plan company.
+- Drop plan codes, dates, region tags and words like PPO, HMO, STAR, CHIP, Exchange,
+  Team, Choice or Plus that describe a product, not the company.
+- If the example plan shows the company works through an insurer
+  ("... MANAGEMENT SOLUTIONS-AETNA"), the payer is that insurer.
 
 Return one label for every line number."""
 
@@ -90,7 +108,12 @@ BRANDS = [  # (pattern on payer_name, clean brand)
     (r"\bdevoted\b", "Devoted Health"),
     (r"\btriwest\b", "TriWest Healthcare Alliance"),
     (r"\btricare\b", "TRICARE"),
-    (r"\bmultiplan\b|\bbeech street\b", "MultiPlan"),
+    (r"\bmultiplan\b|\bbeech street\b|\bphcs\b", "MultiPlan"),
+    (r"\bhealthsmart\b", "HealthSmart"),
+    (r"(?<!community )\bfirst health\b", "First Health"),
+    (r"\bprovider select\b", "Provider Select"),
+    (r"\bhealthcare highways\b", "Healthcare Highways"),
+    (r"\bhealth management network\b", "Health Management Network"),
     (r"\bmedicare\b", "Medicare"),
     (r"\bmedicaid\b", "Texas Medicaid"),
 ]
@@ -112,7 +135,9 @@ def rule_label(payer_name: str, plan_name: str) -> dict | None:
     p, plan = key(payer_name, plan_name)
     both = f"{p} | {plan}"
     brand = next((b for pat, b in BRANDS if re.search(pat, p)), None)
-    if re.search(RENTAL, p) and brand in (None, "MultiPlan"):   # a known insurer is never a network
+    networks = ("MultiPlan", "HealthSmart", "First Health", "Provider Select", "Healthcare Highways",
+                "Health Management Network")
+    if re.search(RENTAL, p) and brand in (None, *networks):       # a known insurer is never a network
         return {"payer": brand or (payer_name or "").strip(), "type": "rental_network", "confident": True}
     kind = next((t for pat, t in TYPE_RULES if re.search(pat, both)), None)
     if kind is None and brand == "Medicare":
@@ -126,11 +151,48 @@ def rule_label(payer_name: str, plan_name: str) -> dict | None:
     return None
 
 
+BRAND_TOOL = {
+    "name": "record_brands",
+    "description": "Record one clean name per input line.",
+    "input_schema": {
+        "type": "object",
+        "properties": {"labels": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"n": {"type": "integer"}, "payer": {"type": "string"},
+                           "confident": {"type": "boolean"}},
+            "required": ["n", "payer", "confident"]}}},
+        "required": ["labels"]},
+}
+
+
 # ---------- layer 3: LLM ----------
 
-def llm_label(pairs: list[tuple[str, str]], client, model: str = DEFAULT_MODEL) -> list[dict]:
+def llm_brand(names: list[tuple[str, str]], client, model: str = DEFAULT_MODEL,
+              known: list[str] | None = None) -> list[dict]:
+    """Clean company name for each (payer_name, example plan). known: names already chosen."""
+    lines = "\n".join(f"{i}. {a} (example plan: {b})" for i, (a, b) in enumerate(names, 1))
+    known_block = "\n".join(sorted(set(known or []))) or "(none yet)"
+    resp = client.messages.create(
+        model=model, max_tokens=8000, system=BRAND_PROMPT, tools=[BRAND_TOOL],
+        tool_choice={"type": "tool", "name": "record_brands"},
+        messages=[{"role": "user", "content": f"KNOWN NAMES:\n{known_block}\n\nPAYER NAMES:\n{lines}"}])
+    block = next(b for b in resp.content if getattr(b, "type", "") == "tool_use")
+    got = {int(x["n"]): x for x in block.input["labels"]}
+    out = []
+    for i, (name, _) in enumerate(names, 1):
+        x = got.get(i)
+        if not x or not str(x.get("payer", "")).strip():
+            out.append({"payer": name.strip(), "confident": False})
+        else:
+            out.append({"payer": x["payer"].strip(), "confident": bool(x["confident"])})
+    return out
+
+def llm_label(pairs: list[tuple[str, str]], client, model: str = DEFAULT_MODEL,
+              companies: list[str] | None = None) -> list[dict]:
     """One call for a batch of pairs. Tool use forces the answer into the schema above."""
-    lines = "\n".join(f"{i}. {a} | {b}" for i, (a, b) in enumerate(pairs, 1))
+    companies = companies or [a for a, _ in pairs]
+    lines = "\n".join(f"{i}. {a} | {b} | company: {c}"
+                      for i, ((a, b), c) in enumerate(zip(pairs, companies, strict=True), 1))
     resp = client.messages.create(
         model=model, max_tokens=8000, system=PROMPT, tools=[TOOL],
         tool_choice={"type": "tool", "name": "record_labels"},
@@ -141,9 +203,9 @@ def llm_label(pairs: list[tuple[str, str]], client, model: str = DEFAULT_MODEL) 
     for i in range(1, len(pairs) + 1):
         x = got.get(i)
         if not x or x.get("type") not in TYPES:      # missing or invalid answer: say so, don't guess
-            out.append({"payer": pairs[i - 1][0], "type": "unknown", "confident": False})
+            out.append({"payer": companies[i - 1], "type": "unknown", "confident": False})
         else:
-            out.append({"payer": x["payer"].strip(), "type": x["type"], "confident": bool(x["confident"])})
+            out.append({"payer": companies[i - 1], "type": x["type"], "confident": bool(x["confident"])})
     return out
 
 
@@ -172,16 +234,49 @@ def save_map(m: dict, path: Path) -> None:
         w.writerows(rows)
 
 
+def brand_names(names: list[dict], brands: dict, m: dict, client, model=DEFAULT_MODEL,
+                batch: int = 100, log=print) -> int:
+    """Give every payer_name one clean company name. Sorted alphabetically so related names
+    land in the same batch, and every batch sees the names already chosen."""
+    # a name that a person or a rule already picked for a payer is that payer's name everywhere
+    for r in sorted(m.values(), key=lambda r: r.get("source") != "manual"):   # manual first
+        if r.get("source") in ("manual", "rule"):
+            brands.setdefault(key(r["payer_name"], "")[0],
+                              {"payer_name": r["payer_name"], "payer": r["payer"], "confident": True,
+                               "source": r["source"]})
+    example: dict[str, str] = {}
+    for n in sorted(names, key=lambda r: -int(r["rows"])):
+        example.setdefault(n["payer_name"], n["plan_name"])
+    todo = sorted((p for p in example if key(p, "")[0] not in brands), key=lambda p: key(p, "")[0])
+    known = [b["payer"] for b in brands.values()] + [r["payer"] for r in m.values()]
+    for i in range(0, len(todo), batch):
+        chunk = todo[i:i + batch]
+        got = llm_brand([(p, example[p]) for p in chunk], client, model, known)
+        for p, lab in zip(chunk, got, strict=True):
+            brands[key(p, "")[0]] = {"payer_name": p, **lab, "source": "llm"}
+            known.append(lab["payer"])
+        log(f"  names {min(i + batch, len(todo))}/{len(todo)}")
+    return len(todo)
+
+
 def label_all(names: list[dict], m: dict, client=None, model=DEFAULT_MODEL,
-              llm_limit: int = 2000, batch: int = 50, log=print) -> Counter:
-    """Fill the map for every name. names: dicts with payer_name, plan_name, rows."""
+              llm_limit: int = 2000, batch: int = 50, log=print,
+              brands: dict | None = None, overrides: list[dict] | None = None) -> Counter:
+    """Fill the map for every name. names: dicts with payer_name, plan_name, rows.
+    Order: manual overrides, then what the map already has, then rules, then the LLM."""
     stats: Counter = Counter()
+    brands = {} if brands is None else brands
+    rows_by_key = {key(n["payer_name"], n["plan_name"]): n["rows"] for n in names}
+    for o in overrides or []:
+        k = key(o["payer_name"], o["plan_name"])
+        m[k] = {"payer_name": o["payer_name"], "plan_name": o["plan_name"], "payer": o["payer"],
+                "type": o["type"], "confident": True, "source": "manual", "rows": rows_by_key.get(k, 0)}
     todo = []
     for n in sorted(names, key=lambda r: -int(r["rows"])):
         k = key(n["payer_name"], n["plan_name"])
         if k in m:
             m[k]["rows"] = n["rows"]
-            stats["already_mapped"] += 1
+            stats["manual" if m[k].get("source") == "manual" else "already_mapped"] += 1
         elif (lab := rule_label(n["payer_name"], n["plan_name"])):
             m[k] = {**n, **lab, "source": "rule"}
             stats["rule"] += 1
@@ -192,14 +287,39 @@ def label_all(names: list[dict], m: dict, client=None, model=DEFAULT_MODEL,
         stats["left"] = len(todo)
         return stats
     todo = todo[:llm_limit]                            # biggest names first, cost stays capped
+    stats["brand_llm"] = brand_names(todo, brands, m, client, model, log=log)
     for i in range(0, len(todo), batch):
         chunk = todo[i:i + batch]
-        labels = llm_label([(n["payer_name"], n["plan_name"]) for n in chunk], client, model)
+        companies = [brands[key(n["payer_name"], "")[0]]["payer"] for n in chunk]
+        labels = llm_label([(n["payer_name"], n["plan_name"]) for n in chunk], client, model, companies)
         for n, lab in zip(chunk, labels, strict=True):
             m[key(n["payer_name"], n["plan_name"])] = {**n, **lab, "source": "llm"}
         stats["llm"] += len(chunk)
-        log(f"  llm {stats['llm']}/{len(todo)}")
+        log(f"  types {stats['llm']}/{len(todo)}")
     return stats
+
+
+def load_brands(path: Path) -> dict:
+    if not path.exists():
+        return {}
+    return {key(r["payer_name"], "")[0]: r for r in read_csv(path)}
+
+
+def save_brands(brands: dict, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8") as f:
+        cols = ["payer_name", "payer", "confident", "source"]
+        w = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore")
+        w.writeheader()
+        w.writerows(sorted(brands.values(), key=lambda r: r["payer_name"].lower()))
+
+
+def inconsistent_names(m: dict) -> dict[str, set]:
+    """payer_names that ended up with more than one clean name."""
+    seen: dict[str, set] = {}
+    for r in m.values():
+        seen.setdefault(key(r["payer_name"], "")[0], set()).add(r["payer"])
+    return {k: v for k, v in seen.items() if len(v) > 1}
 
 
 # ---------- extract: distinct names from the curated table ----------
