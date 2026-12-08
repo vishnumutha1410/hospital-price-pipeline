@@ -36,16 +36,24 @@ def test_rules_leave_unclear_names_for_the_llm():
 
 
 class FakeClient:
-    """Stands in for anthropic.Anthropic(); answers like the real tool call does."""
-    def __init__(self, answer):
-        self.answer, self.calls = answer, 0
+    """Stands in for anthropic.Anthropic(); answers like the real tool calls do.
+    answer(n) gives the type labels; names(lines) gives the clean names (default: first word)."""
+    def __init__(self, answer, names=None):
+        self.answer, self.names, self.calls = answer, names, []
         self.messages = self
 
     def create(self, **kw):
-        self.calls += 1
-        assert kw["tool_choice"]["name"] == "record_labels"
-        n = len(kw["messages"][0]["content"].splitlines())
-        return SimpleNamespace(content=[SimpleNamespace(type="tool_use", input={"labels": self.answer(n)})])
+        tool = kw["tool_choice"]["name"]
+        self.calls.append(tool)
+        text = kw["messages"][0]["content"]
+        if tool == "record_brands":
+            lines = text.split("PAYER NAMES:\n")[1].splitlines()
+            first_word = lambda x: x.split(". ", 1)[1].split(" (")[0].split()[0]  # noqa: E731
+            pick = self.names or first_word
+            labels = [{"n": i, "payer": pick(ln), "confident": True} for i, ln in enumerate(lines, 1)]
+        else:
+            labels = self.answer(len(text.splitlines()))
+        return SimpleNamespace(content=[SimpleNamespace(type="tool_use", input={"labels": labels})])
 
 
 def test_llm_label_aligns_by_number_and_rejects_bad_types():
@@ -67,15 +75,16 @@ def test_label_all_uses_map_then_rules_then_llm(tmp_path):
     client = FakeClient(lambda n: [{"n": i, "payer": "Aetna", "type": "commercial", "confident": False}
                                    for i in range(1, n + 1)])
     stats = payers.label_all(names, m, client, log=lambda *_: None)
-    assert stats == {"already_mapped": 1, "rule": 1, "llm": 1}
+    assert stats == {"manual": 1, "rule": 1, "brand_llm": 1, "llm": 1}
     assert m[payers.key("Odd Payer", "X")]["source"] == "manual"            # manual fix kept
-    assert client.calls == 1
+    assert client.calls == ["record_brands", "record_labels"]
 
     path = tmp_path / "map.csv"
     payers.save_map(m, path)
     again = payers.load_map(path)
     assert len(again) == 3
-    assert payers.label_all(names, again, None, log=lambda *_: None)["already_mapped"] == 3
+    stats = payers.label_all(names, again, None, log=lambda *_: None)
+    assert stats == {"manual": 1, "already_mapped": 2, "left": 0}
 
 
 def test_evaluate_counts_sure_rows_and_confidence():
@@ -110,3 +119,30 @@ def test_extract_names_reads_parquet_from_s3():
         names = payers.extract_names(s3, "test-bucket")
     assert names == [{"payer_name": "Aetna", "plan_name": "PPO", "rows": 2},
                      {"payer_name": "Cigna", "plan_name": "", "rows": 1}]
+
+
+def test_same_payer_name_gets_one_clean_name_and_overrides_win():
+    names = [{"payer_name": "DELL STAR", "plan_name": "KM", "rows": "30"},
+             {"payer_name": "DELL STAR", "plan_name": "Kids", "rows": "20"},
+             {"payer_name": "DELL CHIP", "plan_name": "KM", "rows": "10"},
+             {"payer_name": "Odd", "plan_name": "Y", "rows": "5"}]
+    client = FakeClient(lambda n: [{"n": i, "payer": "ignored", "type": "medicaid_managed", "confident": True}
+                                   for i in range(1, n + 1)],
+                        names=lambda line: "Dell Children's Health Plan")
+    brands, m = {}, {}
+    overrides = [{"payer_name": "Odd", "plan_name": "Y", "payer": "Odd Co", "type": "other"}]
+    payers.label_all(names, m, client, log=lambda *_: None, brands=brands, overrides=overrides)
+    assert {m[payers.key("DELL STAR", p)]["payer"] for p in ["KM", "Kids"]} == {"Dell Children's Health Plan"}
+    assert m[payers.key("DELL CHIP", "KM")]["payer"] == "Dell Children's Health Plan"
+    odd = m[payers.key("Odd", "Y")]
+    assert (odd["source"], odd["payer"], odd["rows"]) == ("manual", "Odd Co", "5")
+    assert payers.inconsistent_names(m) == {}
+    assert client.calls == ["record_brands", "record_labels"]          # one names call covers both DELL names
+
+
+def test_holdout_and_overrides_files_are_valid():
+    root = payers.Path(__file__).parent.parent / "config"
+    hold = payers.read_csv(root / "payer_holdout_set.csv")
+    over = payers.read_csv(root / "payer_overrides.csv")
+    assert len(hold) == 40 and all(r["type"] in payers.TYPES for r in hold + over)
+    assert all(r["sure"] in ("yes", "no") for r in hold)
