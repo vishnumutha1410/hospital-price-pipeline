@@ -167,17 +167,38 @@ BRAND_TOOL = {
 
 # ---------- layer 3: LLM ----------
 
+_NO_FORCED_TOOL: set[str] = set()      # models that reject tool_choice "tool"
+
+
+def call_tool(client, model: str, system: str, tool: dict, content: str) -> list[dict]:
+    """Ask for an answer through one tool and return its labels. Forcing the tool is the
+    safest way to get the schema back, but some models refuse a forced tool, so for those
+    we let the model choose (and the system prompt tells it to use the tool)."""
+    kw = dict(model=model, max_tokens=8000, tools=[tool],
+              messages=[{"role": "user", "content": content}])
+    if model not in _NO_FORCED_TOOL:
+        try:
+            forced = {"type": "tool", "name": tool["name"]}
+            resp = client.messages.create(system=system, tool_choice=forced, **kw)
+        except Exception as exc:
+            if "tool_choice" not in str(exc):
+                raise
+            _NO_FORCED_TOOL.add(model)
+    if model in _NO_FORCED_TOOL:
+        resp = client.messages.create(
+            system=system + f"\n\nAnswer only by calling the {tool['name']} tool.",
+            tool_choice={"type": "auto"}, **kw)
+    block = next((b for b in resp.content if getattr(b, "type", "") == "tool_use"), None)
+    return block.input.get("labels", []) if block else []
+
 def llm_brand(names: list[tuple[str, str]], client, model: str = DEFAULT_MODEL,
               known: list[str] | None = None) -> list[dict]:
     """Clean company name for each (payer_name, example plan). known: names already chosen."""
     lines = "\n".join(f"{i}. {a} (example plan: {b})" for i, (a, b) in enumerate(names, 1))
     known_block = "\n".join(sorted(set(known or []))) or "(none yet)"
-    resp = client.messages.create(
-        model=model, max_tokens=8000, system=BRAND_PROMPT, tools=[BRAND_TOOL],
-        tool_choice={"type": "tool", "name": "record_brands"},
-        messages=[{"role": "user", "content": f"KNOWN NAMES:\n{known_block}\n\nPAYER NAMES:\n{lines}"}])
-    block = next(b for b in resp.content if getattr(b, "type", "") == "tool_use")
-    got = {int(x["n"]): x for x in block.input["labels"]}
+    labels = call_tool(client, model, BRAND_PROMPT, BRAND_TOOL,
+                       f"KNOWN NAMES:\n{known_block}\n\nPAYER NAMES:\n{lines}")
+    got = {int(x["n"]): x for x in labels if "n" in x}
     out = []
     for i, (name, _) in enumerate(names, 1):
         x = got.get(i)
@@ -193,12 +214,8 @@ def llm_label(pairs: list[tuple[str, str]], client, model: str = DEFAULT_MODEL,
     companies = companies or [a for a, _ in pairs]
     lines = "\n".join(f"{i}. {a} | {b} | company: {c}"
                       for i, ((a, b), c) in enumerate(zip(pairs, companies, strict=True), 1))
-    resp = client.messages.create(
-        model=model, max_tokens=8000, system=PROMPT, tools=[TOOL],
-        tool_choice={"type": "tool", "name": "record_labels"},
-        messages=[{"role": "user", "content": lines}])
-    block = next(b for b in resp.content if getattr(b, "type", "") == "tool_use")
-    got = {int(x["n"]): x for x in block.input["labels"]}
+    labels = call_tool(client, model, PROMPT, TOOL, lines)
+    got = {int(x["n"]): x for x in labels if "n" in x}
     out = []
     for i in range(1, len(pairs) + 1):
         x = got.get(i)
