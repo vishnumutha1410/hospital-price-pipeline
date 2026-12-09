@@ -13,3 +13,8 @@ models:
         tests: [not_null]
       - name: median_price
         tests: [not_null]
+  - name: mart_procedures
+    description: Procedures priced at 3 or more hospitals, for the dashboard picker.
+    columns:
+      - name: code
+        tests: [not_null]
