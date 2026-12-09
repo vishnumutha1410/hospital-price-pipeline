@@ -14,3 +14,5 @@ models:
     marts:
       +schema: marts
       +materialized: table
+      +grants:
+        select: ['hpp_app_role']
