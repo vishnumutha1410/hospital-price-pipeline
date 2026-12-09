@@ -2,6 +2,8 @@
 
 Hospitals in the US have to publish their prices, including the rates they negotiate with each insurer (45 CFR 180.50). The files exist, but they are huge, inconsistent and hard to use. This project collects them for the Austin metro and turns them into one table where the same procedure can be compared across hospitals and insurers.
 
+**Live dashboard: [austin-hospital-prices.streamlit.app](https://austin-hospital-prices.streamlit.app/)**
+
 Example: a head CT (CPT 70450). Negotiated rates are mostly around $95 to $105, while the cash prices for the same scan run from $560 to $6,682.
 
 ## Results (Dec 2026)
@@ -9,6 +11,7 @@ Example: a head CT (CPT 70450). Negotiated rates are mostly around $95 to $105, 
 - 28 of 29 Austin-area hospitals have a price file (33 files, 13 systems). Missing: Austin State Hospital, which publishes nothing.
 - 193,831,165 price rows parsed into one schema, 99.0% usable (a dollar price or one derived from the file)
 - 1,180 distinct payer and plan names cleaned into 181 payers, each with a type (commercial, Medicare Advantage, Medicaid managed care, and so on)
+- A Streamlit dashboard reads the marts through a read-only Snowflake user with its own warehouse and credit cap.
 - Loaded into Snowflake and modeled with dbt. Every build runs 10 data tests, including one that fails if any payer name has no label.
 
 ## How it works
