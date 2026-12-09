@@ -1,0 +1,21 @@
+code_type,code,description,hospital_name,payer_clean,payer_type,setting,min_price,median_price,max_price,median_cash_price,median_gross_charge,price_rows
+CPT,70450,CT HEAD/BRAIN W/O DYE,ST.DAVIDS SURGICAL HOSPITAL,Superior HealthPlan,chip,OUTPATIENT,28,28,28,560,,1
+CPT,70450,CT HEAD/BRAIN W/O DYE,ST.DAVIDS SURGICAL HOSPITAL,Superior HealthPlan,medicaid_managed,OUTPATIENT,28,28,28,560,,1
+CPT,70450,CT HEAD/BRAIN W/O DYE,Ascension Cedar Park,CHAMPVA,va_tricare,OUTPATIENT,75.99,94.015,112.04,1841.55,,2
+CPT,70450,CT HEAD/BRAIN W/O DYE,"Austin Center for Outpatient Surgery LP, DBA Northwest Hills Surgical Hospital",CHAMPVA,va_tricare,OUTPATIENT,75.99,94.015,112.04,,,2
+CPT,70450,CT HEAD/BRAIN W/O DYE,Ascension Seton,CHAMPVA,va_tricare,OUTPATIENT,75.99,94.015,112.04,1347.21,,2
+CPT,70450,CT HEAD/BRAIN W/O DYE,ST.DAVIDS SURGICAL HOSPITAL,Superior HealthPlan,marketplace,OUTPATIENT,95.2,95.2,95.2,560,,1
+CPT,70450,CT HEAD/BRAIN W/O DYE,ST.DAVIDS SURGICAL HOSPITAL,Superior HealthPlan,commercial,OUTPATIENT,95.2,95.2,95.2,560,,1
+CPT,70450,CT HEAD/BRAIN W/O DYE,Brushy Creek Family Hospital,UnitedHealthcare,commercial,INPATIENT,96.19,96.19,96.19,6682.68,,1
+CPT,70450,CT HEAD/BRAIN W/O DYE,Brushy Creek Family Hospital,UnitedHealthcare,commercial,OUTPATIENT,96.19,96.19,96.19,6682.68,,1
+CPT,70450,CT HEAD/BRAIN W/O DYE,Baylor Scott & White Medical Center - Round Rock,Baylor Scott & White Health Plan,medicare_advantage,OUTPATIENT,99.77,99.77,99.77,2053.61,,1
+CPT,70450,CT HEAD/BRAIN W/O DYE,Baylor Scott & White Medical Center - Pflugerville,Baylor Scott & White Health Plan,medicare_advantage,OUTPATIENT,99.77,99.77,99.77,2053.61,,1
+CPT,70450,CT HEAD/BRAIN W/O DYE,Baylor Scott & White Medical Center - Austin,Baylor Scott & White Health Plan,medicare_advantage,OUTPATIENT,99.77,99.77,99.77,2053.61,,1
+CPT,70450,CT HEAD/BRAIN W/O DYE,Baylor Scott & White Medical Center - Buda,Baylor Scott & White Health Plan,medicare_advantage,OUTPATIENT,99.77,99.77,99.77,2053.61,,1
+CPT,70450,CT HEAD/BRAIN W/O DYE,Baylor Scott & White Medical Center - Pflugerville,CorVel,other,OUTPATIENT,101.87,101.87,101.87,2053.61,,1
+CPT,70450,CT HEAD/BRAIN W/O DYE,Baylor Scott & White Medical Center - Round Rock,CorVel,other,OUTPATIENT,101.87,101.87,101.87,2053.61,,1
+CPT,70450,CT HEAD/BRAIN W/O DYE,Ascension Seton,Sendero Health Plans,medicaid_managed,OUTPATIENT,102.02,102.02,102.02,,,1
+CPT,70450,CT HEAD/BRAIN W/O DYE,Ascension Seton,SmartHealth,commercial,OUTPATIENT,103.05,103.05,103.05,,,1
+CPT,70450,CT HEAD/BRAIN W/O DYE,Ascension Seton,ADDR Cancer Together,other,OUTPATIENT,103.05,103.05,103.05,,,1
+CPT,70450,CT HEAD/BRAIN W/O DYE,Ascension Seton,Texas CSHCN Program,other,INPATIENT,103.05,103.05,103.05,,,1
+CPT,70450,CT HEAD/BRAIN W/O DYE,Ascension Seton,Humana,medicare_advantage,OUTPATIENT,103.05,103.05,103.05,,,1
