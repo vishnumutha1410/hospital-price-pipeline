@@ -102,6 +102,25 @@ def procedure_label(row) -> str:
     return f"{row['code_type']} {row['code']}  {desc}  ({row['hospitals']} hospitals)"
 
 
+SHORT = [
+    ("Baylor Scott & White Medical Center", "BSW"),
+    ("Medical Center", "MC"),
+    ("MEDICAL CENTER", "MC"),
+    ("Hospital", "Hosp"),
+    ("HOSPITAL", "HOSP"),
+]
+
+
+def short_name(name: str) -> str:
+    """Hospital names for chart labels, short enough for a phone screen."""
+    name = str(name)
+    if " DBA " in name:
+        name = name.split(" DBA ", 1)[1]
+    for long, short in SHORT:
+        name = name.replace(long, short)
+    return name
+
+
 def numeric(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
     for c in ["min_price", "median_price", "max_price", "median_cash_price", "median_gross_charge"]:

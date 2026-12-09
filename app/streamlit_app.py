@@ -109,12 +109,13 @@ st.caption("Each blue dot is one insurer's negotiated rate. Orange is the hospit
            "Hospitals are sorted by their typical negotiated rate. Log scale, because cash prices "
            "are often many times higher.")
 
-hosp = prices.by_hospital(view)
-order = hosp.hospital_name.tolist()
+view = view.assign(hospital=view.hospital_name.map(prices.short_name))
+hosp = prices.by_hospital(view).assign(hospital=lambda d: d.hospital_name.map(prices.short_name))
+order = hosp.hospital.tolist()
 height = max(220, 34 * len(order))
 x = alt.X("price:Q", title="Price (USD, log scale)", scale=alt.Scale(type="log"),
           axis=alt.Axis(format="$,.0f"))
-y = alt.Y("hospital_name:N", sort=order, title=None, axis=alt.Axis(labelLimit=320))
+y = alt.Y("hospital:N", sort=order, title=None, axis=alt.Axis(labelLimit=200))
 
 dots = (alt.Chart(view.rename(columns={"median_price": "price"}))
         .mark_circle(size=70, opacity=0.65, color=NEGOTIATED)
