@@ -4,7 +4,7 @@ Hospitals in the US have to publish their prices, including the rates they negot
 
 **Live dashboard: [austin-hospital-prices.streamlit.app](https://austin-hospital-prices.streamlit.app/)**
 
-Example: a head CT (CPT 70450). Negotiated rates are mostly around $95 to $105, while the cash prices for the same scan run from $560 to $6,682.
+Example: a head CT (CPT 70450). UnitedHealthcare's commercial rate for it runs from $96.19 to $2,177 across 18 Austin hospitals, and the median cash price is $2,374.
 
 ## Results (Dec 2026)
 
