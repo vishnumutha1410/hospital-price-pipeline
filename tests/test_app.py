@@ -43,3 +43,10 @@ def test_sample_runs_without_snowflake():
     procs = prices.sample_procedures()
     assert procs.iloc[0].code == "70450"
     assert "70450" in prices.procedure_label(procs.iloc[0])
+
+
+def test_short_names_stay_distinct():
+    names = ["Baylor Scott & White Medical Center - Buda", "Baylor Scott & White Medical Center - Austin",
+             "Austin Center for Outpatient Surgery LP, DBA Northwest Hills Surgical Hospital"]
+    short = [prices.short_name(n) for n in names]
+    assert short == ["BSW - Buda", "BSW - Austin", "Northwest Hills Surgical Hosp"]
